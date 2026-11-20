@@ -36,21 +36,19 @@ const _links = [
   _Link('About', Icons.info_outline, '/about'),
 ];
 
-/// Logging out returns to the email + password sign-in page. Nothing is
-/// erased; the data stays on this device. A profile that never got a password
-/// (created before sign-in existed) cannot sign back in, so it is sent to
-/// Profile to add one instead.
+/// Expenso has no cloud account, so logging out means locking the app: the
+/// PIN (or biometrics) is needed to get back in. Without a PIN there is
+/// nothing to lock with, so the user is offered to set one.
 Future<void> _logOut(BuildContext context, WidgetRef ref) async {
-  final hasCreds = await ref.read(credentialServiceProvider).hasCredentials();
-  if (!context.mounted) return;
+  final locked = ref.read(sessionProvider).lockEnabled;
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => GlassAlertDialog(
-      title: Text(hasCreds ? 'Log out?' : 'Set a password first'),
+      title: Text(locked ? 'Log out?' : 'Set a PIN to log out'),
       content: Text(
-        hasCreds
-            ? 'You will need your email and password to sign in again. Your data stays on this device.'
-            : 'This profile has no password yet, so you could not sign back in. Add one in Profile, then log out.',
+        locked
+            ? 'Expenso will lock. Enter your PIN (or use biometrics) to open it again. Your data stays on this device.'
+            : 'Logging out locks Expenso behind a PIN, and you have not set one yet. Set a PIN now?',
       ),
       actions: [
         TextButton(
@@ -59,16 +57,16 @@ Future<void> _logOut(BuildContext context, WidgetRef ref) async {
         ),
         FilledButton(
           onPressed: () => Navigator.pop(c, true),
-          child: Text(hasCreds ? 'Log out' : 'Open Profile'),
+          child: Text(locked ? 'Log out' : 'Set PIN'),
         ),
       ],
     ),
   );
   if (ok != true || !context.mounted) return;
-  if (hasCreds) {
-    await ref.read(sessionProvider.notifier).signOut();
+  if (locked) {
+    ref.read(sessionProvider.notifier).lock();
   } else {
-    context.push('/settings/profile');
+    context.push(RouteNames.pinSetup);
   }
 }
 

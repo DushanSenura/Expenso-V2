@@ -37,7 +37,6 @@ import '../../features/authentication/application/session_controller.dart';
 import '../../features/authentication/presentation/lock_screen.dart';
 import '../../features/authentication/presentation/pin_setup_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
-import '../../features/authentication/presentation/sign_in_screen.dart';
 import '../../features/profile/presentation/profile_setup_screen.dart';
 import '../../features/settings/presentation/security_settings_screen.dart';
 import '../../features/splash/presentation/splash_screen.dart';
@@ -58,19 +57,14 @@ String? launchRedirect(SessionState s, String loc) {
     return loc == RouteNames.onboarding ? null : RouteNames.onboarding;
   }
   if (!s.profileDone) {
-    return loc == RouteNames.profileSetup ? null : RouteNames.profileSetup;
-  }
-  // Email + password sign-in comes first, then the one-time PIN activation.
-  if (!s.signedIn) return loc == RouteNames.signIn ? null : RouteNames.signIn;
-  if (!s.pinPromptDone && !s.lockEnabled) {
-    return loc == RouteNames.pinSetup ? null : RouteNames.pinSetupFirstRun;
+    const allowed = {RouteNames.profileSetup, RouteNames.pinSetup};
+    return allowed.contains(loc) ? null : RouteNames.profileSetup;
   }
   if (s.locked) return loc == RouteNames.lock ? null : RouteNames.lock;
   const entry = {
     RouteNames.splash,
     RouteNames.onboarding,
     RouteNames.profileSetup,
-    RouteNames.signIn,
     RouteNames.lock,
   };
   return entry.contains(loc) ? RouteNames.home : null;
@@ -96,7 +90,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RouteNames.profileSetup,
         builder: (_, _) => const ProfileSetupScreen(),
       ),
-      GoRoute(path: RouteNames.signIn, builder: (_, _) => const SignInScreen()),
       GoRoute(path: RouteNames.lock, builder: (_, _) => const LockScreen()),
       GoRoute(
         path: RouteNames.pinSetup,

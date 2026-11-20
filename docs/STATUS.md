@@ -31,7 +31,7 @@ Version 2.0.0+1.
 - *flutter_local_notifications* is pinned to 22.3.3 because 23.x requires an Android SDK platform the toolchain here does not expose.
 
 **Not built**
-- Password sign-in on every launch. Email + password sign-in is shown after the profile is created and after logging out; later launches use the PIN/biometric lock if one is activated. Credentials are verified locally only (salted hash), with no server.
+- Password login on every launch or a "remember me" session. The profile email and password are used only to reset a forgotten PIN; app unlock is PIN/biometric.
 - Merchant list screen and tag manager screen.
 - Audit-log viewer (logs are recorded in the database).
 - Date-format preference (device regional format is used).
