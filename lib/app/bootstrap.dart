@@ -1,0 +1,53 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../features/backup/data/backup_service.dart';
+import '../features/notifications/application/notification_settings.dart';
+import '../features/notifications/data/notification_gateway.dart';
+import '../features/notifications/data/notification_service.dart';
+import '../features/recurring_transactions/data/recurring_service.dart';
+import '../features/savings_automation/data/automation_service.dart';
+import 'app.dart';
+import 'theme/theme_controller.dart';
+
+/// Launch-time housekeeping. Every step is idempotent and safe to fail: the
+/// app works without it and retries on the next launch.
+Future<void> _housekeeping(ProviderContainer c) async {
+  Future<void> step(Future<void> Function() f) async {
+    try {
+      await f();
+    } catch (_) {}
+  }
+
+  // Catch up on savings rules and recurring items missed while closed.
+  await step(() => c.read(automationServiceProvider).reconcile());
+  await step(() => c.read(recurringServiceProvider).reconcile());
+  // Receipts left behind by deleted transactions (undo is long over).
+  await step(
+    () async =>
+        (await c.read(backupServiceProvider.future)).deleteUnusedReceipts(),
+  );
+  // Reminders: set up the OS gateway, then sync the in-app centre and schedule.
+  await step(() => c.read(notificationGatewayProvider).init());
+  await step(() async {
+    await c.read(notificationServiceProvider).prune();
+    await c.read(notificationSyncProvider)();
+  });
+}
+
+Future<void> bootstrap() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await SharedPreferences.getInstance();
+  final container = ProviderContainer(
+    overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+  );
+  // Touch the settings so they load before the first sync.
+  container.read(notificationSettingsProvider);
+  unawaited(_housekeeping(container));
+  runApp(
+    UncontrolledProviderScope(container: container, child: const ExpensoApp()),
+  );
+}
