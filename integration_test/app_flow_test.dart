@@ -89,8 +89,26 @@ void main() {
         'secret-pass-1',
       );
       await tester.pump();
-      await tester.ensureVisible(find.text('Finish'));
-      await tester.tap(find.text('Finish'));
+      await tester.ensureVisible(find.text('Create profile'));
+      await tester.tap(find.text('Create profile'));
+      await settle(tester);
+
+      // First sign-in with the new email and password.
+      expect(find.text('Sign in'), findsWidgets);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Email'),
+        'dee@example.com',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Password'),
+        'secret-pass-1',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await settle(tester);
+
+      // Then the one-time PIN activation prompt.
+      expect(find.text('Activate your PIN'), findsOneWidget);
+      await tester.tap(find.text('Not now'));
       await settle(tester);
 
       // Home with no accounts yet.

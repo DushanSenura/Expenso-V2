@@ -8,7 +8,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../../../app/router/route_names.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/money/money.dart';
 import '../../authentication/application/session_controller.dart';
@@ -48,7 +47,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   String? _country;
   Currency _currency = Currency.lkr;
   int _weekStart = DateTime.monday;
-  bool _setupLock = false;
   String? _avatar;
   bool _saving = false;
   bool _loaded = false;
@@ -124,11 +122,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       context.pop();
       return;
     }
-    if (_setupLock) {
-      context.go('${RouteNames.pinSetup}?onboarding=1');
-    } else {
-      await ref.read(sessionProvider.notifier).completeProfile();
-    }
+    await ref.read(sessionProvider.notifier).completeProfile();
   }
 
   @override
@@ -312,24 +306,10 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                     ],
                     onChanged: (v) => setState(() => _weekStart = v!),
                   ),
-                  if (!widget.editing)
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Protect with a PIN'),
-                      subtitle: const Text(
-                        'You can change this later in More.',
-                      ),
-                      value: _setupLock,
-                      onChanged: (v) => setState(() => _setupLock = v),
-                    ),
                   const SizedBox(height: AppSpacing.lg),
                   FilledButton(
                     onPressed: _saving ? null : _save,
-                    child: Text(
-                      widget.editing
-                          ? 'Save'
-                          : (_setupLock ? 'Continue' : 'Finish'),
-                    ),
+                    child: Text(widget.editing ? 'Save' : 'Create profile'),
                   ),
                 ],
               ),

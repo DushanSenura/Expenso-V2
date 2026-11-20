@@ -29,6 +29,8 @@ class SessionState {
     this.splashDone = false,
     this.onboardingDone = false,
     this.profileDone = false,
+    this.signedIn = false,
+    this.pinPromptDone = false,
     this.lockEnabled = false,
     this.biometricsEnabled = false,
     this.autoLockSeconds = 60,
@@ -37,6 +39,14 @@ class SessionState {
   final bool splashDone;
   final bool onboardingDone;
   final bool profileDone;
+
+  /// Whether the user has signed in with their email and password. It is
+  /// false right after the profile is created, and again after logging out.
+  final bool signedIn;
+
+  /// Whether the one-time "activate a PIN" step has been answered (set up or
+  /// skipped).
+  final bool pinPromptDone;
   final bool lockEnabled;
   final bool biometricsEnabled;
 
@@ -48,6 +58,8 @@ class SessionState {
     bool? splashDone,
     bool? onboardingDone,
     bool? profileDone,
+    bool? signedIn,
+    bool? pinPromptDone,
     bool? lockEnabled,
     bool? biometricsEnabled,
     int? autoLockSeconds,
@@ -56,6 +68,8 @@ class SessionState {
     splashDone: splashDone ?? this.splashDone,
     onboardingDone: onboardingDone ?? this.onboardingDone,
     profileDone: profileDone ?? this.profileDone,
+    signedIn: signedIn ?? this.signedIn,
+    pinPromptDone: pinPromptDone ?? this.pinPromptDone,
     lockEnabled: lockEnabled ?? this.lockEnabled,
     biometricsEnabled: biometricsEnabled ?? this.biometricsEnabled,
     autoLockSeconds: autoLockSeconds ?? this.autoLockSeconds,
@@ -67,6 +81,8 @@ class SessionState {
 class SessionController extends Notifier<SessionState> {
   static const _kOnboarding = 'onboarding_done';
   static const _kProfile = 'profile_done';
+  static const _kSignedIn = 'signed_in';
+  static const _kPinPrompt = 'pin_prompt_done';
   static const _kLock = 'lock_enabled';
   static const _kBio = 'biometrics_enabled';
   static const _kAuto = 'auto_lock_seconds';
@@ -77,9 +93,14 @@ class SessionController extends Notifier<SessionState> {
   SessionState build() {
     final p = ref.watch(sharedPreferencesProvider);
     final lock = p.getBool(_kLock) ?? false;
+    final profile = p.getBool(_kProfile) ?? false;
     return SessionState(
       onboardingDone: p.getBool(_kOnboarding) ?? false,
-      profileDone: p.getBool(_kProfile) ?? false,
+      profileDone: profile,
+      // Profiles created before sign-in existed have neither flag stored;
+      // they are treated as already signed in with the PIN step answered.
+      signedIn: p.getBool(_kSignedIn) ?? profile,
+      pinPromptDone: p.getBool(_kPinPrompt) ?? profile,
       lockEnabled: lock,
       biometricsEnabled: p.getBool(_kBio) ?? false,
       autoLockSeconds: p.getInt(_kAuto) ?? 60,
@@ -94,9 +115,36 @@ class SessionController extends Notifier<SessionState> {
     state = state.copyWith(onboardingDone: true);
   }
 
+  /// Profile created: the user must now sign in with the new credentials,
+  /// then is offered the one-time PIN activation.
   Future<void> completeProfile() async {
-    await ref.read(sharedPreferencesProvider).setBool(_kProfile, true);
-    state = state.copyWith(profileDone: true);
+    final p = ref.read(sharedPreferencesProvider);
+    await p.setBool(_kProfile, true);
+    await p.setBool(_kSignedIn, false);
+    await p.setBool(_kPinPrompt, false);
+    state = state.copyWith(
+      profileDone: true,
+      signedIn: false,
+      pinPromptDone: false,
+    );
+  }
+
+  /// Email and password were verified by the sign-in screen.
+  Future<void> signIn() async {
+    await ref.read(sharedPreferencesProvider).setBool(_kSignedIn, true);
+    state = state.copyWith(signedIn: true, locked: false);
+  }
+
+  /// Back to the sign-in page. Data stays on the device.
+  Future<void> signOut() async {
+    await ref.read(sharedPreferencesProvider).setBool(_kSignedIn, false);
+    state = state.copyWith(signedIn: false, locked: false);
+  }
+
+  /// The PIN activation step was answered (PIN created, or skipped).
+  Future<void> finishPinPrompt() async {
+    await ref.read(sharedPreferencesProvider).setBool(_kPinPrompt, true);
+    state = state.copyWith(pinPromptDone: true);
   }
 
   /// Called after a PIN has been stored via [PinService.setPin].
@@ -156,7 +204,15 @@ class SessionController extends Notifier<SessionState> {
     await ref.read(pinServiceProvider).clear();
     await ref.read(credentialServiceProvider).clear();
     final p = ref.read(sharedPreferencesProvider);
-    for (final k in [_kOnboarding, _kProfile, _kLock, _kBio, _kAuto]) {
+    for (final k in [
+      _kOnboarding,
+      _kProfile,
+      _kSignedIn,
+      _kPinPrompt,
+      _kLock,
+      _kBio,
+      _kAuto,
+    ]) {
       await p.remove(k);
     }
     state = const SessionState(splashDone: true);

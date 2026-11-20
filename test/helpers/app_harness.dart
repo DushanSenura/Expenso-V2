@@ -1,6 +1,8 @@
 import 'package:expenso_v2/app/app.dart';
 import 'package:expenso_v2/app/theme/theme_controller.dart';
 import 'package:expenso_v2/core/database/app_database.dart';
+import 'package:expenso_v2/core/security/secret_store.dart';
+import 'package:expenso_v2/features/authentication/application/session_controller.dart';
 import 'package:expenso_v2/features/accounts/data/account_repository.dart';
 import 'package:expenso_v2/features/analytics/data/analytics_repository.dart';
 import 'package:expenso_v2/features/bills/data/bill_repository.dart';
@@ -28,6 +30,7 @@ Future<void> pumpExpenso(
   double textScale = 1,
   bool systemReduceMotion = false,
   Brightness brightness = Brightness.light,
+  MemorySecretStore? secrets,
 }) async {
   SharedPreferences.setMockInitialValues({
     'onboarding_done': true,
@@ -93,6 +96,7 @@ Future<void> pumpExpenso(
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(sp),
+        secretStoreProvider.overrideWithValue(secrets ?? MemorySecretStore()),
         accountsProvider.overrideWith((ref) => Stream.value(accounts)),
         allAccountsProvider.overrideWith((ref) => Stream.value(accounts)),
         allCategoriesProvider.overrideWith((ref) => Stream.value([category])),

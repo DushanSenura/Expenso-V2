@@ -8,8 +8,9 @@ import '../application/session_controller.dart';
 import '../domain/pin_service.dart';
 import 'pin_entry.dart';
 
-/// Create + confirm a PIN. When [fromOnboarding] the flow finishes profile
-/// setup (optionally skipped); otherwise it pops back to settings.
+/// Create + confirm a PIN. When [fromOnboarding] this is the one-time "activate
+/// your PIN" step after the first sign-in (it can be skipped); otherwise it
+/// pops back to settings.
 class PinSetupScreen extends ConsumerStatefulWidget {
   const PinSetupScreen({super.key, this.fromOnboarding = false});
   final bool fromOnboarding;
@@ -24,7 +25,7 @@ class _PinSetupScreenState extends ConsumerState<PinSetupScreen> {
   Future<void> _finish() async {
     final session = ref.read(sessionProvider.notifier);
     if (widget.fromOnboarding) {
-      await session.completeProfile();
+      await session.finishPinPrompt();
       // /pin-setup is also a settings route, so the launch redirect leaves it
       // alone; move to Home explicitly.
       if (mounted) context.go(RouteNames.home);
@@ -61,7 +62,7 @@ class _PinSetupScreenState extends ConsumerState<PinSetupScreen> {
         automaticallyImplyLeading: !widget.fromOnboarding,
         actions: [
           if (widget.fromOnboarding)
-            TextButton(onPressed: _finish, child: const Text('Skip')),
+            TextButton(onPressed: _finish, child: const Text('Not now')),
         ],
       ),
       body: SafeArea(
@@ -74,7 +75,11 @@ class _PinSetupScreenState extends ConsumerState<PinSetupScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    _first == null ? 'Create a PIN' : 'Confirm your PIN',
+                    _first == null
+                        ? (widget.fromOnboarding
+                              ? 'Activate your PIN'
+                              : 'Create a PIN')
+                        : 'Confirm your PIN',
                     style: t.headlineMedium,
                   ),
                   const SizedBox(height: AppSpacing.sm),
