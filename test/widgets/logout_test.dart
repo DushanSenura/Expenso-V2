@@ -55,11 +55,29 @@ void main() {
     expect(find.text('Total Balance'), findsOneWidget);
   });
 
-  testWidgets('Log out without a password sends the user to Profile', (
+  testWidgets('A profile without a password creates its sign-in', (
     tester,
   ) async {
     await pumpExpenso(tester);
     await tapLogOut(tester);
-    expect(find.text('Set a password first'), findsOneWidget);
+    await tester.tap(find.text('Log out').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Create your sign-in'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Email'),
+      'dee@example.com',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Password'),
+      'secret-pass-1',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Confirm password'),
+      'secret-pass-1',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Create sign-in'));
+    await tester.pumpAndSettle();
+    // The PIN step was already answered, so this goes straight to Home.
+    expect(find.text('Total Balance'), findsOneWidget);
   });
 }

@@ -35,6 +35,8 @@ Future<void> pumpExpenso(
   SharedPreferences.setMockInitialValues({
     'onboarding_done': true,
     'profile_done': true,
+    'signed_in': true,
+    'pin_prompt_done': true,
     if (brightness == Brightness.dark)
       'theme_mode': 'dark'
     else

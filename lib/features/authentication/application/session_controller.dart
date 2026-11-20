@@ -97,10 +97,11 @@ class SessionController extends Notifier<SessionState> {
     return SessionState(
       onboardingDone: p.getBool(_kOnboarding) ?? false,
       profileDone: profile,
-      // Profiles created before sign-in existed have neither flag stored;
-      // they are treated as already signed in with the PIN step answered.
-      signedIn: p.getBool(_kSignedIn) ?? profile,
-      pinPromptDone: p.getBool(_kPinPrompt) ?? profile,
+      // Profiles created before sign-in existed have neither flag stored.
+      // They land on the sign-in page, which lets them create the missing
+      // email + password, and are then offered the PIN step.
+      signedIn: p.getBool(_kSignedIn) ?? false,
+      pinPromptDone: p.getBool(_kPinPrompt) ?? false,
       lockEnabled: lock,
       biometricsEnabled: p.getBool(_kBio) ?? false,
       autoLockSeconds: p.getInt(_kAuto) ?? 60,

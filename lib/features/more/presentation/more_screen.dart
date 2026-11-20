@@ -37,20 +37,14 @@ const _links = [
 ];
 
 /// Logging out returns to the email + password sign-in page. Nothing is
-/// erased; the data stays on this device. A profile that never got a password
-/// (created before sign-in existed) cannot sign back in, so it is sent to
-/// Profile to add one instead.
+/// erased; the data stays on this device.
 Future<void> _logOut(BuildContext context, WidgetRef ref) async {
-  final hasCreds = await ref.read(credentialServiceProvider).hasCredentials();
-  if (!context.mounted) return;
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => GlassAlertDialog(
-      title: Text(hasCreds ? 'Log out?' : 'Set a password first'),
-      content: Text(
-        hasCreds
-            ? 'You will need your email and password to sign in again. Your data stays on this device.'
-            : 'This profile has no password yet, so you could not sign back in. Add one in Profile, then log out.',
+      title: const Text('Log out?'),
+      content: const Text(
+        'You will need your email and password to sign in again. Your data stays on this device.',
       ),
       actions: [
         TextButton(
@@ -59,17 +53,13 @@ Future<void> _logOut(BuildContext context, WidgetRef ref) async {
         ),
         FilledButton(
           onPressed: () => Navigator.pop(c, true),
-          child: Text(hasCreds ? 'Log out' : 'Open Profile'),
+          child: const Text('Log out'),
         ),
       ],
     ),
   );
   if (ok != true || !context.mounted) return;
-  if (hasCreds) {
-    await ref.read(sessionProvider.notifier).signOut();
-  } else {
-    context.push('/settings/profile');
-  }
+  await ref.read(sessionProvider.notifier).signOut();
 }
 
 class MoreScreen extends ConsumerWidget {
