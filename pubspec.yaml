@@ -116,22 +116,29 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
 
-# Launcher icons are generated from assets/images/app_icon.png:
-#   dart run flutter_launcher_icons
+# Launcher icons: run `dart run flutter_launcher_icons`.
+# assets/images/icon/ holds the derived artwork:
+#   legacy.png        rounded app icon with transparent corners (pre-Android 8)
+#   adaptive_fg.png   wallet, kept inside the adaptive-icon safe zone
+#   adaptive_bg.png   navy gradient behind it
+#   square.png        opaque full-bleed square for iOS, macOS, web and Windows
 flutter_launcher_icons:
-  image_path: "assets/images/app_icon.png"
+  image_path: "assets/images/icon/legacy.png"
   android: true
+  adaptive_icon_background: "assets/images/icon/adaptive_bg.png"
+  adaptive_icon_foreground: "assets/images/icon/adaptive_fg.png"
   ios: true
+  image_path_ios: "assets/images/icon/square.png"
   remove_alpha_ios: true
   windows:
     generate: true
-    image_path: "assets/images/app_icon.png"
+    image_path: "assets/images/icon/square.png"
     icon_size: 256
   macos:
     generate: true
-    image_path: "assets/images/app_icon.png"
+    image_path: "assets/images/icon/square.png"
   web:
     generate: true
-    image_path: "assets/images/app_icon.png"
+    image_path: "assets/images/icon/square.png"
     background_color: "#07152E"
     theme_color: "#2563EB"
