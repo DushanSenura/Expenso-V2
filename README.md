@@ -13,6 +13,8 @@ Track money, plan budgets and goals, and understand your finances, with all data
 ![Dart](https://img.shields.io/badge/Dart-3.12-0175C2?logo=dart&logoColor=white)
 ![Platform](https://img.shields.io/badge/verified%20on-Android-3DDC84?logo=android&logoColor=white)
 ![Status](https://img.shields.io/badge/status-in%20development-F59E0B)
+![CI](https://github.com/DushanSenura/Expenso-V2/actions/workflows/ci.yml/badge.svg)
+![License](https://img.shields.io/badge/license-proprietary-lightgrey)
 
 [Issues](https://github.com/DushanSenura/Expenso-V2/issues) ·
 [Architecture](docs/ARCHITECTURE.md) ·
@@ -58,27 +60,21 @@ Everything is stored in a local SQLite database. The app has no backend, no anal
 
 ## 📸 Screenshots
 
-No screenshots are committed to this repository yet, so none are shown here rather than using mock-ups.
+Captured from the app running on an Android emulator, using made-up sample data (a demo profile, one account and a few transactions).
 
-<details>
-<summary>Screenshot checklist for contributors</summary>
+| Home (light) | Home (dark) | Transactions | Budgets |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/home-light.png" alt="Home dashboard in the light theme showing balance, income, expenses and shortcuts" width="190"> | <img src="docs/screenshots/home-dark.png" alt="Home dashboard in the dark theme" width="190"> | <img src="docs/screenshots/transactions.png" alt="Transaction list with search and category icons" width="190"> | <img src="docs/screenshots/budgets.png" alt="Budgets screen with an overall monthly budget at 50 percent" width="190"> |
 
-Useful captures, ideally in light and dark themes (store them under `docs/screenshots/` and link them from here):
+| Savings goals | Goal detail | Reports | Quick actions |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/goals.png" alt="Savings goals list with one goal at 40 percent" width="190"> | <img src="docs/screenshots/goal-detail.png" alt="Savings goal detail with progress outlook and milestones" width="190"> | <img src="docs/screenshots/reports.png" alt="Reports overview with cash flow and budget performance" width="190"> | <img src="docs/screenshots/quick-actions.png" alt="Quick actions sheet over the dashboard" width="190"> |
 
-- [ ] Splash and onboarding
-- [ ] Home dashboard
-- [ ] Add transaction (expense, income, transfer)
-- [ ] Accounts and account detail
-- [ ] Budgets and budget detail
-- [ ] Savings goals and goal detail
-- [ ] Reports, forecast and financial-health score
-- [ ] Money calendar
-- [ ] More page and Backup and restore
-- [ ] A tablet or desktop layout
+| Onboarding | More (light) | More (dark) |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/onboarding.png" alt="First-run introduction screen" width="190"> | <img src="docs/screenshots/more-light.png" alt="More page with appearance settings and links" width="190"> | <img src="docs/screenshots/more-dark.png" alt="More page in the dark theme" width="190"> |
 
-Avoid capturing real personal data.
-
-</details>
+Not yet captured: tablet and desktop layouts, the money calendar, and the backup and restore screen.
 
 ## ✨ Features
 
@@ -195,7 +191,7 @@ dart run build_runner build --delete-conflicting-outputs
 | Device UI flow | `flutter test integration_test/app_flow_test.dart -d <device id>` |
 | Regenerate launcher icons | `dart run flutter_launcher_icons` |
 
-The test suite covers money and ledger rules, repositories on an in-memory database, schema migrations from version 1 to 6, backup and restore, export, calculations (budgets, forecast, insights), PIN and credential services, launch redirects, accessibility guidelines and text scaling, and an end-to-end service journey. Widget tests run with leak tracking enabled. `flutter analyze` is clean and `flutter test` passes at the time of writing. No coverage report is generated, and no CI workflow is configured in this repository.
+The test suite covers money and ledger rules, repositories on an in-memory database, schema migrations from version 1 to 6, backup and restore, export, calculations (budgets, forecast, insights), PIN and credential services, launch redirects, accessibility guidelines and text scaling, and an end-to-end service journey. Widget tests run with leak tracking enabled. `flutter analyze` is clean and `flutter test` passes at the time of writing. No coverage report is generated. A GitHub Actions workflow (`.github/workflows/ci.yml`) runs the format check, analysis and tests on pushes and pull requests; it has not been run yet, so its first result is unverified.
 
 ## 📁 Project structure
 
@@ -280,7 +276,7 @@ flutter build apk --release           # Android APK
 flutter build appbundle --release     # Android App Bundle (Play Store)
 ```
 
-Release builds are signed with the key described in `android/key.properties` (git-ignored). Without it the build falls back to the **debug key**, which must not be published. Full steps, including iOS and macOS notes, are in [docs/RELEASE.md](docs/RELEASE.md). There is no hosted demo, store listing or CI/CD pipeline for this project.
+Release builds are signed with the key described in `android/key.properties` (git-ignored). Without it the build falls back to the **debug key**, which must not be published. Full steps, including iOS and macOS notes, are in [docs/RELEASE.md](docs/RELEASE.md). There is no hosted demo, store listing or release pipeline for this project; CI only runs checks.
 
 ## 🖥 Platform support
 
@@ -314,7 +310,7 @@ There is no `CONTRIBUTING.md` or code of conduct yet. If you want to propose a c
 
 ## 📄 License
 
-No license has been specified for this repository. Until the owner adds a `LICENSE` file, all rights are reserved by default and the code should not be assumed to be open source.
+Proprietary, all rights reserved by NovaCore Techs. See [LICENSE](LICENSE). The code is not open source; third-party packages keep their own licences.
 
 ## 👤 Author
 
