@@ -62,8 +62,6 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'onboarding_done': true,
       'profile_done': true,
-      'signed_in': true,
-      'pin_prompt_done': true,
       ...prefsValues,
     });
     final prefs = await SharedPreferences.getInstance();
