@@ -27,7 +27,7 @@ Pure logic in `domain/` is what the unit tests exercise most heavily
 
 ## Data
 
-* **Drift + SQLite**, schema version 5 (see `lib/core/database/app_database.dart`
+* **Drift + SQLite**, schema version 6 (see `lib/core/database/app_database.dart`
   for the migration steps). `PRAGMA foreign_keys = ON` is set on every open.
 * **Money** is stored as integer minor units with a currency code
   (`lib/core/money/money.dart`). There is no floating point in stored or
@@ -58,7 +58,7 @@ Pure logic in `domain/` is what the unit tests exercise most heavily
   small notifiers.
 * **GoRouter** with a `StatefulShellRoute` for the five tabs and top-level
   routes for pushed screens. A pure `launchRedirect` function decides
-  splash -> onboarding -> profile -> lock -> home and is unit tested.
+  splash -> onboarding -> profile -> (lock) -> home and is unit tested.
 
 ## Background-ish work
 
