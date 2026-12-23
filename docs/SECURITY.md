@@ -122,5 +122,6 @@ secure"; it lists what is protected, against whom, and what is not.
   (`libsqlite3mc.so`), a plaintext database migrates, and the app database
   creates and reopens an encrypted file. **Emulator result, not a physical
   device.**
+* `integration_test/receipt_encryption_test.dart`: passed on the emulator (legacy receipt converted, new receipt encrypted on app storage, wrong key refused, image displays). Emulator only.
 * Backup tests: round trip, wrong password, tampering, legacy iteration count,
   restore rollback. Lock tests: PIN, lockout, forgot-PIN reset.

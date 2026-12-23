@@ -82,3 +82,5 @@ Approved design implemented as proposed. Files: `lib/core/database/database_encr
 ## Receipt encryption — 2026-12-24
 
 Receipt images are now encrypted at rest (AES-256-GCM, `EXRC1` + nonce + ciphertext + tag; key = HKDF-SHA256 of the database key). Legacy plaintext receipts are read transparently and converted in place at start-up. The picker's plaintext cache copy is deleted on phones. 533 tests pass, 80.5% coverage. **Not verified on the emulator or a physical device** (added to DEVICE_TEST_REPORT.md as 10b).
+
+Receipt encryption verified on the Pixel 8 Pro emulator (API 37) with `integration_test/receipt_encryption_test.dart`; `app_flow_test` and `database_encryption_test` re-run and pass. Emulator only; a physical device is still pending (checklist item 10b).

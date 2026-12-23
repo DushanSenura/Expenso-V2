@@ -22,6 +22,7 @@ version, build number and date at the top before you start.
 | First-run flow: onboarding, profile, account, expense, reports, backup screen | Pass (emulator) | `integration_test/app_flow_test.dart` (one earlier run failed once at a button lookup, then passed twice) |
 | Notification: immediate, scheduled (inexact) delivery, reschedule, cancel | Pass (emulator) | `integration_test/notification_delivery_test.dart` |
 | Database encryption: engine in APK, plaintext migrates, encrypted file reopens | Pass (emulator) | `integration_test/database_encryption_test.dart` |
+| Receipts: legacy plaintext file converted, new file encrypted, wrong key refused, image displays | Pass (emulator) | `integration_test/receipt_encryption_test.dart` |
 | `FLAG_SECURE` hides the app in recents | Pass (emulator) | earlier phase |
 
 ## B. To run on a physical device
