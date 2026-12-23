@@ -45,7 +45,7 @@ Duplicate-transaction prevention: the double-tap guard exists (Phase 11); no rep
 | 6 Security | KDF raised to 310,000 iterations (old backups still open); warnings before unencrypted backup/CSV/PDF; `docs/SECURITY.md` rewrite still to do. |
 | 7 UI/UX | 20 screens x 3 conditions sweep passes (small screen at 2x text, dark at 1.5x, landscape). Real screenshots not yet captured. |
 | 8 Tests | 490 tests pass (baseline 436). Hand-written coverage 75.3% (9644/12814, `.g.dart` excluded; baseline 66.1%). **Below the 80% target.** Largest remaining gaps: transaction form, filter sheet, automation, tag/merchant detail, notification gateway, app_router. |
-| 2 Encryption | **Not implemented. Awaiting approval of the design** in `docs/DB_ENCRYPTION_PROPOSAL.md`. Desktop spike passed; the Android native build is unverified. |
+| 2 Encryption | Was awaiting approval of the design at this point; approved and implemented later (see below and `docs/SECURITY.md`). The proposal document has since been removed. |
 | 9-13 | Dependency/perf on a file-backed DB, Android release prep, device report, CI review and final docs remain; release steps need a keystore, a confirmed application ID and a physical device. |
 
 Checks at this point: `flutter analyze` clean, `flutter test --coverage` 490 passed.

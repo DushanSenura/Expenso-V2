@@ -209,7 +209,7 @@ Executed: `dart format` clean (189 files), `flutter analyze` no issues, `flutter
 
 **Implemented:** PIN/password hash cost 10 000 → 100 000 with the cost stored beside the hash, transparent upgrade of legacy hashes at the next successful verification, hashing off the UI isolate (`PinHasher.hashAsync`); Android `FLAG_SECURE` (MainActivity channel, `ScreenProtectionController`, Security-settings switch, default on); `pinHasherProvider` so tests can lower the cost.
 
-**Proposed, not implemented:** database encryption → `docs/DB_ENCRYPTION_PROPOSAL.md` (random Keystore-held key, never the PIN; migration with rollback). Awaiting a decision. Finding: the locked `sqlcipher_flutter_libs` is the end-of-life 0.7.0+eol transitive package and should not be adopted.
+**Database encryption** was proposed here and later approved and implemented; see `docs/SECURITY.md` (random Keystore-held key, never the PIN; migration with rollback). Finding: the locked `sqlcipher_flutter_libs` is the end-of-life 0.7.0+eol transitive package and should not be adopted.
 
 **Reviewed, no change needed:** `allowBackup=false`; no INTERNET permission outside debug/profile manifests; no logging of secrets; backup KDF 120 000 iterations with AES-GCM; backup/restore validation.
 
