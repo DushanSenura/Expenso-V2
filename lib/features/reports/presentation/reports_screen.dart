@@ -448,9 +448,17 @@ class _Spending extends ConsumerWidget {
                       ),
                       const SizedBox(width: AppSpacing.md),
                       Expanded(
-                        child: Text(cats[s.categoryId]?.name ?? 'Category'),
+                        child: Text(
+                          cats[s.categoryId]?.name ?? 'Category',
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      Text(fmt(s.amountMinor)),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(fmt(s.amountMinor)),
+                        ),
+                      ),
                       SizedBox(
                         width: 46,
                         child: Text(
@@ -479,14 +487,20 @@ class _Spending extends ConsumerWidget {
                             Expanded(
                               child: Text(
                                 cats[c.categoryId]?.name ?? 'Category',
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            Text(
-                              '${c.delta >= 0 ? '+' : '-'}${fmt(c.delta.abs())}',
-                              style: TextStyle(
-                                color: c.delta > 0
-                                    ? AppColors.expense
-                                    : AppColors.income,
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '${c.delta >= 0 ? '+' : '-'}${fmt(c.delta.abs())}',
+                                  style: TextStyle(
+                                    color: c.delta > 0
+                                        ? AppColors.expense
+                                        : AppColors.income,
+                                  ),
+                                ),
                               ),
                             ),
                             SizedBox(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -344,6 +346,8 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
   }
 
   Future<void> _save(List<AccountWithBalance> accounts) async {
+    // A second tap before the button rebuilds must not save twice.
+    if (_saving) return;
     setState(() {
       _error = null;
       _saving = true;
@@ -356,6 +360,9 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
           )
           .account;
       final cur = Currency.byCode(from.currencyCode);
+      if (_amount.text.trim().isEmpty) {
+        throw const FinanceException('Enter an amount.');
+      }
       final amount = Money.parse(_amount.text, cur).minorUnits;
       int? received;
       if (_type == TxType.transfer && _toAccountId != null) {
@@ -363,6 +370,11 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
             .where((a) => a.account.id == _toAccountId)
             .firstOrNull;
         if (to != null && to.account.currencyCode != from.currencyCode) {
+          if (_received.text.trim().isEmpty) {
+            throw const FinanceException(
+              'Enter the amount received for a cross-currency transfer.',
+            );
+          }
           received = Money.parse(_received.text, to.currency).minorUnits;
         }
       }
@@ -404,7 +416,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       }
       _saved = true;
       await _finishReceipts();
-      HapticFeedback.mediumImpact();
+      unawaited(HapticFeedback.mediumImpact());
       if (!mounted) return;
       ref.invalidate(merchantSuggestionsProvider);
       context.pop();

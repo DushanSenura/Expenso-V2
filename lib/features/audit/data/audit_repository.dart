@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/database/sql_text.dart';
 import '../../../core/database/audit.dart';
 import '../../../core/database/database_provider.dart';
 import '../domain/audit_describe.dart';
@@ -33,13 +34,9 @@ class AuditRepository {
     final c = <Expression<bool>>[];
     final text = f.query.trim();
     if (text.isNotEmpty) {
-      // instr() is a literal substring test, so % and _ are not wildcards.
       final lower = text.toLowerCase();
       Expression<bool> has(Expression<String> col, String needle) =>
-          FunctionCallExpression<int>('instr', [
-            col.lower(),
-            Variable.withString(needle),
-          ]).isBiggerThanValue(0);
+          containsText(col, needle);
       c.add(
         has(l.entityType, lower) |
             has(l.action, lower) |

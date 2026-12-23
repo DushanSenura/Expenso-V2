@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../design_system/components/error_state.dart';
 import '../../../core/utils/app_dates.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/database/app_database.dart';
@@ -89,11 +90,9 @@ class _TransactionListViewState extends ConsumerState<TransactionListView> {
       stream: _stream,
       builder: (context, snap) {
         if (snap.hasError) {
-          return Center(
-            child: TextButton(
-              onPressed: () => setState(() => _stream = _open()),
-              child: const Text('Could not load transactions. Retry'),
-            ),
+          return ErrorState(
+            what: 'transactions',
+            onRetry: () => setState(() => _stream = _open()),
           );
         }
         if (!snap.hasData) {

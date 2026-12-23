@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../design_system/components/error_state.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/money/money.dart';
@@ -30,11 +31,10 @@ class BalanceCard extends ConsumerWidget {
     if (thisAsync.isLoading || lastAsync.isLoading) {
       body = const LoadingSkeleton(height: 56);
     } else if (thisAsync.hasError || lastAsync.hasError) {
-      body = TextButton(
-        onPressed: () {
-          ref.invalidate(flowProvider);
-        },
-        child: const Text('Could not load this month. Retry'),
+      body = ErrorState(
+        compact: true,
+        what: 'this month',
+        onRetry: () => ref.invalidate(flowProvider),
       );
     } else {
       final now = totalsOf(thisAsync.value!);

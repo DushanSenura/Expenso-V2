@@ -103,6 +103,7 @@ class AccountRepository {
     final id = newId();
     final now = DateTime.now();
     await _db.transaction(() async {
+      await _requireUniqueName(trimmed);
       final maxOrder =
           await (_db.select(_db.accounts)
                 ..orderBy([(a) => OrderingTerm.desc(a.sortOrder)])
@@ -134,6 +135,26 @@ class AccountRepository {
     return id;
   }
 
+  /// Two live accounts with the same name are indistinguishable in every
+  /// picker. Archived accounts do not count, so a name can be reused.
+  Future<void> _requireUniqueName(String name, {String? exceptId}) async {
+    final clash =
+        await (_db.select(_db.accounts)
+              ..where(
+                (a) =>
+                    a.isArchived.equals(false) &
+                    a.name.lower().equals(name.toLowerCase()) &
+                    (exceptId == null
+                        ? const Constant(true)
+                        : a.id.equals(exceptId).not()),
+              )
+              ..limit(1))
+            .get();
+    if (clash.isNotEmpty) {
+      throw FinanceException('An account named "$name" already exists.');
+    }
+  }
+
   /// Edits descriptive fields. Currency and opening balance are not editable
   /// here: use [adjustOpeningBalance] so the change is audited.
   Future<void> update(
@@ -148,6 +169,7 @@ class AccountRepository {
       throw const FinanceException('Enter an account name.');
     }
     await _db.transaction(() async {
+      await _requireUniqueName(name.trim(), exceptId: id);
       await (_db.update(_db.accounts)..where((a) => a.id.equals(id))).write(
         AccountsCompanion(
           name: Value(name.trim()),

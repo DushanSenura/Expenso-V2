@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../design_system/glass/glass_dialog.dart';
@@ -7,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/money/money.dart';
+import '../../../core/utils/dialogs.dart';
 import '../../../design_system/clay/clay_card.dart';
 import '../../transactions/presentation/transaction_list_view.dart';
 import '../data/account_repository.dart';
@@ -57,6 +60,7 @@ class AccountDetailScreen extends ConsumerWidget {
         ],
       ),
     );
+    disposeAfterDialog([ctl]);
     if (ok != true) return;
     try {
       await repo.adjustOpeningBalance(
@@ -92,7 +96,7 @@ class AccountDetailScreen extends ConsumerWidget {
             onSelected: (v) async {
               switch (v) {
                 case 'edit':
-                  context.push('/accounts/$accountId/edit');
+                  unawaited(context.push('/accounts/$accountId/edit'));
                 case 'adjust':
                   await _adjust(context, ref, acct);
                 case 'archive':

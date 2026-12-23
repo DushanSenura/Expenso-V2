@@ -44,6 +44,7 @@ class Money implements Comparable<Money> {
   /// Parses a user-entered decimal string exactly, without using doubles.
   factory Money.parse(String input, Currency currency) {
     final cleaned = input.trim().replaceAll(',', '');
+    if (cleaned.isEmpty) throw const FormatException('Enter an amount.');
     final match = RegExp(r'^(-)?(\d*)(?:\.(\d*))?$').firstMatch(cleaned);
     if (match == null ||
         (match.group(2)!.isEmpty && (match.group(3) ?? '').isEmpty)) {

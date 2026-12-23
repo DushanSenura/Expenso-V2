@@ -8,6 +8,7 @@ import '../../../core/errors/finance_exception.dart';
 import '../../../core/utils/ids.dart';
 import '../../savings_automation/data/automation_service.dart';
 import '../../merchants/data/merchant_repository.dart';
+import '../../../core/database/sql_text.dart';
 import '../domain/transaction_input.dart';
 
 class TransactionRepository {
@@ -273,8 +274,11 @@ class TransactionRepository {
     final c = <Expression<bool>>[];
     final text = f.query.trim();
     if (text.isNotEmpty) {
-      final p = '%$text%';
-      c.add(t.description.like(p) | t.merchant.like(p) | t.notes.like(p));
+      c.add(
+        containsText(t.description, text) |
+            containsText(t.merchant, text) |
+            containsText(t.notes, text),
+      );
     }
     if (f.merchants.isNotEmpty) {
       c.add(t.merchant.lower().isIn(f.merchants.map((m) => m.toLowerCase())));

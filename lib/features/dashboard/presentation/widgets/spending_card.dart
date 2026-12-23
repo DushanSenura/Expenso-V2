@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../design_system/components/error_state.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/database/app_database.dart';
@@ -63,12 +64,13 @@ class _SpendingCardState extends ConsumerState<SpendingCard> {
     if (txAsync.isLoading || splitAsync.isLoading) {
       content = const LoadingSkeleton(height: 160);
     } else if (txAsync.hasError || splitAsync.hasError) {
-      content = TextButton(
-        onPressed: () {
+      content = ErrorState(
+        compact: true,
+        what: 'spending',
+        onRetry: () {
           ref.invalidate(flowProvider);
           ref.invalidate(splitsProvider);
         },
-        child: const Text('Could not load spending. Retry'),
       );
     } else {
       final slices = spendingByCategory(txAsync.value!, splitAsync.value!);
