@@ -78,3 +78,7 @@ Approved design implemented as proposed. Files: `lib/core/database/database_encr
 | 13 Documentation | README, CHANGELOG, STATUS, ARCHITECTURE, SECURITY, RELEASE, RELEASE_CANDIDATE, TEST_REPORT, DEVICE_TEST_REPORT, USER_GUIDE, PRIVACY_POLICY_DRAFT, RELEASE_NOTES updated/created |
 
 **Classification: Release candidate — external blockers pending.**
+
+## Receipt encryption — 2026-12-24
+
+Receipt images are now encrypted at rest (AES-256-GCM, `EXRC1` + nonce + ciphertext + tag; key = HKDF-SHA256 of the database key). Legacy plaintext receipts are read transparently and converted in place at start-up. The picker's plaintext cache copy is deleted on phones. 533 tests pass, 80.5% coverage. **Not verified on the emulator or a physical device** (added to DEVICE_TEST_REPORT.md as 10b).

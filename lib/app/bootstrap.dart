@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/database/database_connection.dart';
 import '../core/database/database_encryption.dart';
+import '../core/services/receipt_store.dart';
 import '../features/backup/data/backup_service.dart';
 import '../features/notifications/application/notification_navigation.dart';
 import '../features/notifications/application/notification_settings.dart';
@@ -30,6 +31,11 @@ Future<void> _housekeeping(ProviderContainer c) async {
   // Catch up on savings rules and recurring items missed while closed.
   await step(() => c.read(automationServiceProvider).reconcile());
   await step(() => c.read(recurringServiceProvider).reconcile());
+  // Receipts saved before encryption existed are encrypted in place.
+  await step(() async {
+    final store = await c.read(receiptStoreProvider.future);
+    if (store is DirectoryReceiptStore) await store.encryptLegacy();
+  });
   // Receipts left behind by deleted transactions (undo is long over).
   await step(
     () async =>

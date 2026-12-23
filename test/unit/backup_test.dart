@@ -6,6 +6,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:expenso_v2/core/database/app_database.dart';
 import 'package:expenso_v2/core/money/money.dart';
+import 'package:expenso_v2/core/services/receipt_cipher.dart';
 import 'package:expenso_v2/core/services/receipt_store.dart';
 import 'package:expenso_v2/features/accounts/data/account_repository.dart';
 import 'package:expenso_v2/features/backup/data/backup_service.dart';
@@ -123,6 +124,62 @@ void main() {
       );
       final detail = await txs.getDetail(tx.id);
       expect(detail.tagNames, ['food']);
+    },
+  );
+
+  test(
+    'receipts round-trip through a backup between encrypted stores',
+    () async {
+      // Phone A stores receipts encrypted with its key; the backup carries the
+      // image itself (the backup file has its own protection), and phone B
+      // stores it again under its own, different key.
+      final a = DirectoryReceiptStore(
+        Directory('${dir.path}/ra'),
+        cipher: await ReceiptCipher.fromDatabaseKey('11' * 32),
+      );
+      final b = DirectoryReceiptStore(
+        Directory('${dir.path}/rb'),
+        cipher: await ReceiptCipher.fromDatabaseKey('22' * 32),
+      );
+      final image = Uint8List.fromList(List.generate(500, (i) => i % 256));
+      final name = await a.save(image);
+      await accounts.create(
+        name: 'Main',
+        type: 'bank',
+        currency: Currency.lkr,
+        openingBalanceMinor: 1000,
+      );
+      final acct = (await db.select(db.accounts).get()).single.id;
+      final cat = (await db.select(db.categories).get())
+          .firstWhere((c) => c.kind == 'expense')
+          .id;
+      await txs.add(
+        TransactionInput(
+          type: 'expense',
+          amountMinor: 100,
+          currencyCode: 'LKR',
+          accountId: acct,
+          categoryId: cat,
+          receiptFile: name,
+          occurredAt: DateTime(2026, 3, 1),
+        ),
+      );
+      final bytes = await BackupService(
+        db,
+        a,
+        prefs,
+        kdfIterations: 1000,
+      ).createBackup();
+
+      final target = BackupService(db, b, prefs, kdfIterations: 1000);
+      await target.restore(await target.inspect(bytes));
+      expect(await b.read(name), image);
+      expect(
+        ReceiptCipher.isEncrypted(
+          File('${dir.path}/rb/$name').readAsBytesSync(),
+        ),
+        isTrue,
+      );
     },
   );
 
@@ -400,6 +457,6 @@ void main() {
   test('receipt store refuses path tricks', () async {
     expect(() => receipts.read('../secret'), throwsArgumentError);
     expect(() => receipts.delete('a/b.jpg'), throwsArgumentError);
-    expect(() => receipts.pathOf('..\\x'), throwsArgumentError);
+    expect(() => receipts.saveAs('..\\x', Uint8List(1)), throwsArgumentError);
   });
 }

@@ -4,6 +4,7 @@
 * **Database encryption at rest.** Your data file is now encrypted with a
   random key kept in secure storage. Existing data is migrated automatically on
   first start (a safety copy is kept until the next successful start).
+* **Receipt photos are encrypted** (AES-256-GCM); existing receipts are converted automatically at the next start.
 * **Subcategories.** One level under any category; reports, budgets, filters
   and exports include them.
 * Stronger backup encryption (higher key-derivation cost). Old backups still
@@ -21,7 +22,7 @@
   range row, and PIN/lock/onboarding screens on small phones.
 
 ## Things to know
-* Receipt photos are not encrypted.
+* The optional profile picture is not encrypted.
 * If the app's secure storage is wiped, the encrypted data cannot be opened;
   restore a backup. Back up regularly.
 * Notifications, biometrics and the release build have not been tested on a

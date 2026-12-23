@@ -58,8 +58,7 @@ class AboutScreen extends ConsumerWidget {
             'The app lock PIN is stored only as a salted hash in your device’s secure '
             'storage. The PIN protects access to the app; it is not the encryption key. The '
             'database file is encrypted with a random key kept in your device’s secure '
-            'storage; receipt photos are not encrypted, so keep your device’s screen lock '
-            'on. Backups and exports you save are your responsibility: encrypt backups '
+            'storage, and receipt photos are encrypted with a key derived from it. Backups and exports you save are your responsibility: encrypt backups '
             'with a password.\n\n'
             'Expenso is a personal tracker. It is not a bank, does not move money, and its '
             'estimates, forecasts and health score are not financial advice.',

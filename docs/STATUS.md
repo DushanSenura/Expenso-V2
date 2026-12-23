@@ -31,7 +31,6 @@ Version 2.0.0+1.
 
 **Not built**
 - Password login on every launch or a "remember me" session. The profile email and password are used only to reset a forgotten PIN; app unlock is PIN/biometric.
-- Encryption of receipt images (the database file itself is encrypted at rest).
 - Cloud sync, bank connections, multi-user (out of scope by design).
 
 ## Release notes
@@ -60,7 +59,7 @@ Version 2.0.0+1.
 - Scale tests cover 1,000 to 50,000 transactions. Timings are from a desktop test run, not a phone.
 
 ## Testing (Phase 11)
-523 tests pass; hand-written-code line coverage 80.2% (generated files excluded; 82.0% also excluding Drift table-definition files). See TEST_REPORT.md. Device and Windows integration tests have not been run (no device here; Windows needs Developer Mode). See COMPLETION_AUDIT.md.
+533 tests pass; hand-written-code line coverage 80.5% (generated files excluded; 82.0% also excluding Drift table-definition files). See TEST_REPORT.md. Device and Windows integration tests have not been run (no device here; Windows needs Developer Mode). See COMPLETION_AUDIT.md.
 
 ## Android release prep (Phase 12)
 Debug APK builds; app flow integration test passes on an Android emulator; FLAG_SECURE verified on the emulator. Release builds are refused until `android/key.properties` exists (no debug-key signing). Physical-device and release-build testing not done. See RELEASE.md and COMPLETION_AUDIT.md.

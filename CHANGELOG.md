@@ -6,6 +6,7 @@ Completion pass on the offline-first V2 app. No cloud, backend or network featur
 
 ### Added
 - Database encryption at rest (SQLite3 Multiple Ciphers). Random 256-bit key in the platform secure store; existing plaintext databases migrate in place with verification and a safety copy; a clear screen appears if the key is lost. Schema is unchanged.
+- Receipt images are encrypted at rest (AES-256-GCM, key derived from the database key); existing receipts are converted in place at the next start.
 - Subcategories (one level) with roll-up in reports, budgets, filters and exports; schema v10.
 - Backup key derivation raised to 310,000 iterations (older backups still open); warnings before saving unencrypted backups, CSV and PDF files.
 - Merchant directory (list, add, edit, archive, delete-if-unused, search, history, spend, filter) and transaction-form merchant field.

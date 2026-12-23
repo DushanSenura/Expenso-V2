@@ -267,7 +267,7 @@ Summary of what the code does (full review and limits in [docs/SECURITY.md](docs
 - Android auto-backup is disabled.
 
 > [!IMPORTANT]
-> The database file is encrypted at rest (SQLite3 Multiple Ciphers, random 256-bit key in the platform secure store, never derived from the PIN). The PIN only gates the interface. Receipt images are **not** encrypted, and exports and unencrypted backups are plain files you choose where to save. This reduces risk; it does not make the app or device "completely secure". See [docs/SECURITY.md](docs/SECURITY.md). There has been no independent penetration test.
+> The database file is encrypted at rest (SQLite3 Multiple Ciphers, random 256-bit key in the platform secure store, never derived from the PIN). The PIN only gates the interface. Receipt images are encrypted too (AES-256-GCM, key derived from the database key), but exports and unencrypted backups are plain files you choose where to save. This reduces risk; it does not make the app or device "completely secure". See [docs/SECURITY.md](docs/SECURITY.md). There has been no independent penetration test.
 
 ## ⚡ Performance
 
@@ -295,7 +295,7 @@ Release builds are signed with the key described in `android/key.properties` (gi
 
 Full list in [docs/STATUS.md](docs/STATUS.md). The main ones:
 
-- Receipt images are not encrypted. If the database key is lost (secure storage cleared) the data cannot be read; restore an encrypted backup. Encryption is verified on the Android emulator, not yet on a physical device.
+- If the database key is lost (secure storage cleared) the data cannot be read; restore an encrypted backup. Encryption is verified on the Android emulator, not yet on a physical device.
 - Reduce-transparency only swaps glass for solid surfaces.
 - Notification delivery, reboot rescheduling and biometrics are not verified on a physical device.
 - Categories have no subcategories.

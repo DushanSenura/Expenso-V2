@@ -57,7 +57,16 @@ Future<String?> pickAndStoreReceipt(
     final bytes = await img.readAsBytes();
     var ext = p.extension(img.path).replaceFirst('.', '');
     if (ext.isEmpty) ext = 'jpg';
-    return store.save(bytes, extension: ext);
+    final name = await store.save(bytes, extension: ext);
+    // On phones the picker hands over a plaintext copy in the app's cache;
+    // remove it now that an encrypted copy exists. (On desktop the path is the
+    // user's own file and is left alone.)
+    if (_hasCamera) {
+      try {
+        await File(img.path).delete();
+      } catch (_) {}
+    }
+    return name;
   } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -84,14 +93,14 @@ class ReceiptThumb extends ConsumerWidget {
     return store.when(
       loading: () => SizedBox(width: size, height: size),
       error: (_, _) => _missing(),
-      data: (s) => FutureBuilder<String?>(
-        future: s.pathOf(fileName),
+      data: (s) => FutureBuilder<Uint8List?>(
+        future: s.read(fileName).catchError((_) => null),
         builder: (context, snap) {
-          final path = snap.data;
+          final bytes = snap.data;
           if (snap.connectionState != ConnectionState.done) {
             return SizedBox(width: size, height: size);
           }
-          if (path == null) return _missing();
+          if (bytes == null) return _missing();
           return Semantics(
             button: true,
             label: 'View receipt',
@@ -103,7 +112,7 @@ class ReceiptThumb extends ConsumerWidget {
                   child: Stack(
                     children: [
                       InteractiveViewer(
-                        child: Image.file(File(path), fit: BoxFit.contain),
+                        child: Image.memory(bytes, fit: BoxFit.contain),
                       ),
                       Positioned(
                         right: 4,
@@ -120,8 +129,8 @@ class ReceiptThumb extends ConsumerWidget {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(AppRadii.sm),
-                child: Image.file(
-                  File(path),
+                child: Image.memory(
+                  bytes,
                   width: size,
                   height: size,
                   fit: BoxFit.cover,

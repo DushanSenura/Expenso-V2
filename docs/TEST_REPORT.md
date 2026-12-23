@@ -7,14 +7,16 @@ the final changes of this pass. Fictional data only.
 |---|---|
 | `dart format --set-exit-if-changed lib test integration_test` | clean |
 | `flutter analyze` | no issues |
-| `flutter test --coverage` | **523 passed, 0 failed** |
-| Hand-written line coverage (generated `.g.dart` excluded) | **80.2%** (10,405 / 12,967) |
-| Same, also excluding Drift table-definition files | 82.0% (10,405 / 12,684) |
+| `flutter test --coverage` | **533 passed, 0 failed** |
+| Hand-written line coverage (generated `.g.dart` excluded) | **80.5%** (10,473 / 13,015) |
+| Same, also excluding Drift table-definition files | about 82% |
 
 Earlier baselines: 436 tests / 66.1% at the start of this pass; 476 / 70.6%
 and 490 / 75.3% along the way.
 
 ## What the suite covers
+
+* Receipt encryption (`test/unit/receipt_encryption_test.dart`, 8 tests; a backup round trip between two differently keyed stores; `test/widgets/receipt_thumb_test.dart`): ciphertext hides content, unique nonces, wrong key and tampering detected, legacy plaintext read and migrated once, restore re-encrypts, about 270 ms for a 1 MB image on desktop.
 
 * Money, ledger and derived balances; financial integrity (payment rollback,
   pending allocations, merchant currency guard, month/year/leap boundaries).

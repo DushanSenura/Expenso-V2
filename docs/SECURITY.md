@@ -14,7 +14,7 @@ secure"; it lists what is protected, against whom, and what is not.
 | Lost or stolen phone, file extracted (rooted device, forensic tool, developer tooling on a debuggable build) | The database file is encrypted; the key lives in the Android Keystore-backed secure store. Not protected if the attacker can also use the unlocked app or the Keystore on a running, compromised device |
 | Malware with root or code running inside the app process | **No** |
 | Shoulder surfing, screenshots, app switcher | `FLAG_SECURE` (on by default, can be turned off) and privacy mode. Not verified on a device |
-| Receipt photos read from storage | **No**: receipt images are not encrypted |
+| Receipt photos read from storage | Encrypted (AES-256-GCM, key derived from the database key). The profile picture is not encrypted. The camera/gallery picker's temporary copy is deleted after import on phones |
 | Exported CSV/PDF files, unencrypted backups | **No**: they are plain files in a place the user picks. The app warns before saving them |
 | Guessing the PIN through the app | Slowed by an escalating lockout and a 100,000-iteration PBKDF2 hash; a 6-digit PIN still has only 10^6 values |
 | Clock changes shortening the lockout | **No** (lockout uses the device clock) |
@@ -30,6 +30,7 @@ secure"; it lists what is protected, against whom, and what is not.
   `PRAGMA key` as raw bytes before any other statement. The app refuses to
   continue if the engine is not the encrypting build, so a stock SQLite can
   never silently store plaintext.
+* **Receipts.** Each image is stored as `EXRC1` + 12-byte random nonce + AES-256-GCM ciphertext and tag (`lib/core/services/receipt_cipher.dart`). The key is derived with HKDF-SHA256 from the database key (info `expenso-receipts-v1`), so there is no second secret; losing the database key loses the receipts too. A changed file or wrong key fails authentication. Receipts saved before this change are encrypted in place at the next start (temporary file then rename; safe to interrupt and repeat). Backups carry the decoded image inside the backup file, which has its own optional password encryption, and a restore re-encrypts under the new device's key.
 * **PIN.** 6 digits, PBKDF2-HMAC-SHA256 (100,000 iterations, random salt, cost
   stored with the hash, older hashes upgraded on unlock), hashed off the UI
   isolate, compared in constant time, kept in secure storage, never logged.
@@ -98,7 +99,7 @@ secure"; it lists what is protected, against whom, and what is not.
 
 ## 6. Known limitations
 
-* Receipt images are not encrypted.
+* The profile picture is not encrypted. Receipts are decrypted in memory to be shown.
 * Key loss means data loss unless a backup exists.
 * An attacker with root, or code running inside the app, can read data while it
   is unlocked.

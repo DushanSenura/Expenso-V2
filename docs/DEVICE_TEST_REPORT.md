@@ -38,6 +38,7 @@ version, build number and date at the top before you start.
 | 8 | Categories and subcategories | Create, rename, archive, delete-if-unused; roll-up in reports and budgets | |
 | 9 | Budgets, goals, recurring, bills, subscriptions, fixed deposits | Create and use each; due dates and alerts behave | |
 | 10 | Receipts | Attach from camera and gallery; permission denial handled; deleting the transaction removes the file | |
+| 10b | Receipts encrypted | After an upgrade from a build with plaintext receipts, old and new receipts both display; deleting and restoring a backup keeps them | |
 | 11 | Backup: encrypted | Save to Files/Drive; restore on a clean install; wrong password refused | |
 | 12 | Backup: unencrypted | Warning shown first; restores | |
 | 13 | CSV and PDF export | Warning shown first; files open in a spreadsheet / PDF viewer | |

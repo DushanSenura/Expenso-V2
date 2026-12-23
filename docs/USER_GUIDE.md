@@ -30,7 +30,7 @@ has no account, no cloud and no network access of its own.
 ## Your data and privacy
 * Your data stays on the device. The database file is encrypted with a random
   key held in the phone's secure storage. The PIN only locks the app screen.
-* **Receipt photos are not encrypted.** Keep your phone's screen lock on.
+* Receipt photos are encrypted too. The optional profile picture is not.
 * **Back up** (More > Backup): choose a password to encrypt the file. A
   password cannot be recovered. Restore on a new phone from the same screen.
   Unencrypted backups, CSV and PDF exports are plain files; the app warns you.

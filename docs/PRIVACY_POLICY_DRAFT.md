@@ -13,8 +13,9 @@ password are stored only as salted hashes in the device's secure storage.
 
 ## Where it is stored
 Only on your device, in the app's private storage. The database file is
-encrypted with a random key kept in the device's secure storage. Receipt and
-profile images are not encrypted by the app.
+encrypted with a random key kept in the device's secure storage. Receipt
+images are encrypted with a key derived from it. The optional profile
+picture is not encrypted.
 
 ## What we collect
 Nothing. The app contains no analytics, advertising, crash reporting or other
