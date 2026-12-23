@@ -58,7 +58,7 @@ debug key. To test performance locally, use `flutter run --profile` instead.
 | `allowBackup` | false (data stays off cloud/ADB backup) |
 | R8 shrinking | Off (unverifiable without a device; enable only with a device test) |
 | Release build and on-device run | **Not performed** |
-| Database encryption at rest | Not enabled; proposal in `DB_ENCRYPTION_PROPOSAL.md` |
+| Database encryption at rest | Enabled (SQLite3 Multiple Ciphers); verified on the emulator, not on a physical device; see `SECURITY.md` |
 
 Notes:
 

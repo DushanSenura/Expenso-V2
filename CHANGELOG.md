@@ -5,6 +5,9 @@
 Completion pass on the offline-first V2 app. No cloud, backend or network features were added.
 
 ### Added
+- Database encryption at rest (SQLite3 Multiple Ciphers). Random 256-bit key in the platform secure store; existing plaintext databases migrate in place with verification and a safety copy; a clear screen appears if the key is lost. Schema is unchanged.
+- Subcategories (one level) with roll-up in reports, budgets, filters and exports; schema v10.
+- Backup key derivation raised to 310,000 iterations (older backups still open); warnings before saving unencrypted backups, CSV and PDF files.
 - Merchant directory (list, add, edit, archive, delete-if-unused, search, history, spend, filter) and transaction-form merchant field.
 - Tag manager (colour, rename, merge, archive, delete, usage, any/all filtering).
 - Read-only activity history (audit log) with search and filters; secrets are never shown.

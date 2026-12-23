@@ -11,7 +11,7 @@ Version 2.0.0+1.
 | Unit, database, widget, accessibility tests | pass (`flutter test`) |
 | Service-level end-to-end journey (`test/integration/full_journey_test.dart`) | pass |
 | UI integration test on Android emulator (`integration_test/app_flow_test.dart`) | pass |
-| Schema migration v1→v9 (`test/unit/migration_test.dart`) | pass |
+| Schema migration v1→v10 (`test/unit/migration_test.dart`) | pass |
 | Performance with 20,000 transactions (`test/unit/performance_test.dart`) | queries ≤ ~18 ms except year bucketing (~270 ms) and full export fetch (~410 ms); indexes verified with `EXPLAIN QUERY PLAN` |
 | Memory-leak tracking in widget tests | enabled; real leaks fixed; `TextPainter` (fl_chart) and Flutter image-cache handles ignored by class name |
 | Android debug APK build | succeeds; release build refused until a keystore exists (not built) |
@@ -31,8 +31,7 @@ Version 2.0.0+1.
 
 **Not built**
 - Password login on every launch or a "remember me" session. The profile email and password are used only to reset a forgotten PIN; app unlock is PIN/biometric.
-- Subcategories.
-- Encryption of the database at rest (use device encryption; backups can be encrypted).
+- Encryption of receipt images (the database file itself is encrypted at rest).
 - Cloud sync, bank connections, multi-user (out of scope by design).
 
 ## Release notes
@@ -61,7 +60,7 @@ Version 2.0.0+1.
 - Scale tests cover 1,000 to 50,000 transactions. Timings are from a desktop test run, not a phone.
 
 ## Testing (Phase 11)
-436 tests pass; hand-written-code line coverage 66.0% (was 50.7%). Device and Windows integration tests have not been run (no device here; Windows needs Developer Mode). See COMPLETION_AUDIT.md.
+523 tests pass; hand-written-code line coverage 80.2% (generated files excluded; 82.0% also excluding Drift table-definition files). See TEST_REPORT.md. Device and Windows integration tests have not been run (no device here; Windows needs Developer Mode). See COMPLETION_AUDIT.md.
 
 ## Android release prep (Phase 12)
 Debug APK builds; app flow integration test passes on an Android emulator; FLAG_SECURE verified on the emulator. Release builds are refused until `android/key.properties` exists (no debug-key signing). Physical-device and release-build testing not done. See RELEASE.md and COMPLETION_AUDIT.md.

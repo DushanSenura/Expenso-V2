@@ -27,8 +27,15 @@ Pure logic in `domain/` is what the unit tests exercise most heavily
 
 ## Data
 
-* **Drift + SQLite**, schema version 9 (see `lib/core/database/app_database.dart`
-  for the migration steps). `PRAGMA foreign_keys = ON` is set on every open.
+* **Drift + SQLite**, schema version 10 (see `lib/core/database/app_database.dart`
+  for the migration steps; v10 adds `categories.parent_id` for one level of
+  subcategories). `PRAGMA foreign_keys = ON` is set on every open.
+* **Encryption at rest.** The file is opened through SQLite3 Multiple Ciphers
+  (`sqlite3` build hook). `lib/core/database/database_connection.dart` decides
+  once per run whether the file is new, encrypted or plaintext to migrate
+  (`database_encryption.dart`); the key lives only in `flutter_secure_storage`.
+  `lib/app/database_recovery_app.dart` is shown if the key is lost. Details
+  and limits: `SECURITY.md`.
 * **Money** is stored as integer minor units with a currency code
   (`lib/core/money/money.dart`). There is no floating point in stored or
   summed amounts. Floating point appears only in display-only chart values and

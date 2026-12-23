@@ -195,7 +195,7 @@ dart run build_runner build --delete-conflicting-outputs
 | Coverage | `flutter test --coverage` |
 | Regenerate launcher icons | `dart run flutter_launcher_icons` |
 
-The test suite covers money and ledger rules, repositories on an in-memory database, schema migrations from version 1 to 9, real-database widget flows for transactions, accounts, budgets, goals and reports, database integrity and 1,000 to 50,000 row scale tests, backup and restore, export, calculations (budgets, forecast, insights), PIN and credential services, launch redirects, accessibility guidelines and text scaling, and an end-to-end service journey. Widget tests run with leak tracking enabled. At the time of writing `flutter analyze` is clean and 436 tests pass, with about 66% line coverage of hand-written code. The app-flow integration test passes on an Android emulator. It has not been run on a physical device or on Windows. A GitHub Actions workflow (`.github/workflows/ci.yml`) runs format, analysis, tests with coverage, a secret-file guard and a debug APK build; it has not been run on GitHub yet, so its first result is unverified.
+The test suite covers money and ledger rules, repositories on an in-memory database, schema migrations from version 1 to 10, real-database widget flows for transactions, accounts, budgets, goals and reports, database integrity and 1,000 to 50,000 row scale tests, backup and restore, export, calculations (budgets, forecast, insights), PIN and credential services, launch redirects, accessibility guidelines and text scaling, and an end-to-end service journey. Widget tests run with leak tracking enabled. At the time of writing `flutter analyze` is clean and 436 tests pass, with about 66% line coverage of hand-written code. The app-flow integration test passes on an Android emulator. It has not been run on a physical device or on Windows. A GitHub Actions workflow (`.github/workflows/ci.yml`) runs format, analysis, tests with coverage, a secret-file guard and a debug APK build; it has not been run on GitHub yet, so its first result is unverified.
 
 ## 📁 Project structure
 
@@ -231,7 +231,7 @@ android/ ios/ macos/ windows/ linux/ web/   platform projects
 
 ## 🗄 Database
 
-Drift on SQLite, schema version **9**, with `PRAGMA foreign_keys = ON` and indexes on the main transaction lookups. Migration steps are in `lib/core/database/app_database.dart` and are tested from every earlier version.
+Drift on SQLite, schema version **10**, with `PRAGMA foreign_keys = ON` and indexes on the main transaction lookups. Migration steps are in `lib/core/database/app_database.dart` and are tested from every earlier version.
 
 Main tables: `profiles`, `accounts`, `categories`, `merchants`, `transactions`, `transaction_splits`, `tags`, `transaction_tags`, `budget_plans`, `savings_goals`, `goal_contributions`, `savings_rules`, `rule_allocations`, `subscriptions`, `bills`, `obligation_payments`, `recurring_rules`, `recurring_occurrences`, `fixed_deposits`, `app_notifications`, `transaction_templates`, `audit_logs`, `app_settings`.
 
@@ -267,7 +267,7 @@ Summary of what the code does (full review and limits in [docs/SECURITY.md](docs
 - Android auto-backup is disabled.
 
 > [!IMPORTANT]
-> The PIN protects access to the app interface. It does **not** encrypt the SQLite database. Use your device's screen lock and storage encryption. There has been no independent penetration test.
+> The database file is encrypted at rest (SQLite3 Multiple Ciphers, random 256-bit key in the platform secure store, never derived from the PIN). The PIN only gates the interface. Receipt images are **not** encrypted, and exports and unencrypted backups are plain files you choose where to save. This reduces risk; it does not make the app or device "completely secure". See [docs/SECURITY.md](docs/SECURITY.md). There has been no independent penetration test.
 
 ## ⚡ Performance
 
@@ -295,7 +295,7 @@ Release builds are signed with the key described in `android/key.properties` (gi
 
 Full list in [docs/STATUS.md](docs/STATUS.md). The main ones:
 
-- No database-at-rest encryption; the PIN is not an encryption key.
+- Receipt images are not encrypted. If the database key is lost (secure storage cleared) the data cannot be read; restore an encrypted backup. Encryption is verified on the Android emulator, not yet on a physical device.
 - Reduce-transparency only swaps glass for solid surfaces.
 - Notification delivery, reboot rescheduling and biometrics are not verified on a physical device.
 - Categories have no subcategories.
