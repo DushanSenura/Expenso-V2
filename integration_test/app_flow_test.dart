@@ -30,6 +30,15 @@ Future<void> settle(WidgetTester tester) async {
   );
 }
 
+/// Waits (in real time) for [finder]: PIN/password hashing runs in a
+/// background isolate, which `pumpAndSettle` does not wait for.
+Future<void> waitFor(WidgetTester tester, Finder finder) async {
+  for (var i = 0; i < 300 && finder.evaluate().isEmpty; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  await settle(tester);
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -91,7 +100,7 @@ void main() {
       await tester.pump();
       await tester.ensureVisible(find.text('Finish'));
       await tester.tap(find.text('Finish'));
-      await settle(tester);
+      await waitFor(tester, find.text('Total Balance'));
 
       // Home with no accounts yet.
       expect(find.text('Total Balance'), findsOneWidget);

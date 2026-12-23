@@ -42,8 +42,23 @@ debug key.
 3. `flutter build appbundle --release` (Play Store) or
    `flutter build apk --release`.
 
-If `key.properties` is missing, release builds fall back to the debug key so
-`flutter run --release` still works; such a build must not be published.
+If `key.properties` is missing, `assemble/bundle ...Release` tasks **fail**
+with a clear message (Phase 12 change): a release is never signed with the
+debug key. To test performance locally, use `flutter run --profile` instead.
+
+**Release checklist (status as of Phase 12):**
+
+| Item | Status |
+|---|---|
+| Release keystore and `key.properties` | **Missing: owner must create (see above)** |
+| Android SDK licences | **Unknown: run `flutter doctor --android-licenses`** |
+| Application ID `com.novacoretechs.expenso_v2` | Awaiting owner confirmation; it cannot change after publishing |
+| Version | `2.0.0+1` |
+| Permissions | USE_BIOMETRIC, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED only; no storage or exact-alarm permission; INTERNET appears only in the debug/profile manifest (merged release manifest not inspected, no release build) |
+| `allowBackup` | false (data stays off cloud/ADB backup) |
+| R8 shrinking | Off (unverifiable without a device; enable only with a device test) |
+| Release build and on-device run | **Not performed** |
+| Database encryption at rest | Not enabled; proposal in `DB_ENCRYPTION_PROPOSAL.md` |
 
 Notes:
 

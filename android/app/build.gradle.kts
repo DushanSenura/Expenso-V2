@@ -7,8 +7,8 @@ plugins {
 }
 
 // Release signing: create android/key.properties (git-ignored) with
-// storeFile, storePassword, keyAlias, keyPassword. Without it the release
-// build falls back to the debug key so it still builds locally.
+// storeFile, storePassword, keyAlias, keyPassword. Without it a release build
+// is refused: a release must never be signed with the debug key.
 val keyProps = Properties().apply {
     val f = rootProject.file("key.properties")
     if (f.exists()) f.inputStream().use { load(it) }
@@ -50,9 +50,26 @@ android {
 
     buildTypes {
         release {
+            // No debug-key fallback; see the guard below.
             signingConfig = signingConfigs.findByName("release")
-                ?: signingConfigs.getByName("debug")
         }
+    }
+}
+
+// Fail early, with a clear message, when a release artifact is requested
+// without a release keystore (instead of silently signing with the debug key).
+gradle.taskGraph.whenReady {
+    val wantsRelease = allTasks.any {
+        it.project == project &&
+            (it.name.contains("Release") && (it.name.startsWith("assemble") ||
+                it.name.startsWith("bundle") || it.name.startsWith("package")))
+    }
+    if (wantsRelease && !keyProps.containsKey("storeFile")) {
+        throw GradleException(
+            "Release signing is not configured. Create android/key.properties " +
+                "(storeFile, storePassword, keyAlias, keyPassword) pointing at your " +
+                "release keystore. See docs/RELEASE.md. Debug-key release builds are refused."
+        )
     }
 }
 
