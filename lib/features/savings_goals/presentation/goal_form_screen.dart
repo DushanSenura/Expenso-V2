@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../../core/utils/app_dates.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/errors/finance_exception.dart';
 import '../../../core/money/money.dart';
@@ -151,7 +151,7 @@ class _GoalFormScreenState extends ConsumerState<GoalFormScreen> {
             title: Text(
               _deadline == null
                   ? 'No deadline'
-                  : DateFormat.yMMMd().format(_deadline!),
+                  : AppDates.date().format(_deadline!),
             ),
             trailing: _deadline == null
                 ? null

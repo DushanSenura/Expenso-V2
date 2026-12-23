@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../../../design_system/components/error_state.dart';
+import '../../../../core/utils/app_dates.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/money/money.dart';
 import '../../../../design_system/clay/clay_card.dart';
@@ -39,7 +40,11 @@ class UpcomingCard extends ConsumerWidget {
           ),
           async.when(
             loading: () => const LoadingSkeleton(height: 80),
-            error: (_, _) => const Text('Could not load upcoming items.'),
+            error: (_, _) => ErrorState(
+              compact: true,
+              what: 'upcoming items',
+              onRetry: () => ref.invalidate(upcomingObligationsProvider),
+            ),
             data: (events) {
               if (events.isEmpty) {
                 return Padding(
@@ -66,7 +71,7 @@ class UpcomingCard extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(
-                        '${e.kind.label} · ${DateFormat.MMMd().format(e.date)}',
+                        '${e.kind.label} · ${AppDates.monthDay().format(e.date)}',
                       ),
                       trailing: e.amountMinor == null
                           ? null

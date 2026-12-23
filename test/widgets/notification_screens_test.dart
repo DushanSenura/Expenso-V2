@@ -128,4 +128,45 @@ void main() {
       ); // let the delayed controller disposal run
     },
   );
+
+  testWidgets('settings warn when the OS has blocked notifications', (
+    tester,
+  ) async {
+    final gateway = RecordingNotificationGateway()..granted = false;
+    SharedPreferences.setMockInitialValues({'notif_system': true});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.binding.setSurfaceSize(const Size(500, 1800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          notificationGatewayProvider.overrideWithValue(gateway),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const NotificationSettingsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Notifications are blocked'), findsOneWidget);
+
+    gateway.granted = true;
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          notificationGatewayProvider.overrideWithValue(gateway),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const NotificationSettingsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Notifications are blocked'), findsNothing);
+  });
 }

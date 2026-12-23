@@ -18,6 +18,12 @@ class Tags extends Table {
   TextColumn get id => text()();
   TextColumn get name => text().unique()();
 
+  /// ARGB colour chosen by the user; null falls back to a stable default.
+  IntColumn get colorValue => integer().nullable()();
+
+  /// Archived tags are hidden from suggestions but stay on past transactions.
+  BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

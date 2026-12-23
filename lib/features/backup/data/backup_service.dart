@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../app/theme/theme_controller.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/database/audit.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/services/receipt_store.dart';
 
@@ -312,6 +313,35 @@ class BackupService {
   /// Replaces all data with the backup's. Nothing is changed unless every
   /// step succeeds: on any failure the database is rolled back untouched.
   Future<RestoreResult> restore(BackupPreview preview) async {
+    try {
+      final r = await _restore(preview);
+      // Written after the restore, because the restore replaces the audit log.
+      await _db.auditEvent(
+        'backup',
+        'restore',
+        '${r.rows} rows, ${r.receipts} receipts; backup from '
+            '${preview.createdAt.toIso8601String()}'
+            '${preview.wasEncrypted ? ' (encrypted)' : ''}',
+      );
+      return r;
+    } catch (e) {
+      await _db.auditEvent(
+        'backup',
+        'restore_failed',
+        e is BackupException ? e.message : 'unexpected error',
+      );
+      rethrow;
+    }
+  }
+
+  /// Records that a backup file was created and saved by the user.
+  Future<void> logBackupSaved({required bool encrypted}) => _db.auditEvent(
+    'backup',
+    'create',
+    encrypted ? 'encrypted' : 'not encrypted',
+  );
+
+  Future<RestoreResult> _restore(BackupPreview preview) async {
     final doc = preview.document;
     final tables = (doc['tables'] as Map).cast<String, Object?>();
     final order = _tableNames;
@@ -417,6 +447,8 @@ class BackupService {
       }
     }
     await _deleteUnreferencedReceipts();
+    // Backups from before the merchant directory carry no merchant rows.
+    await _db.backfillMerchants();
     // Raw SQL does not notify live queries, so tell them everything changed.
     _db.markTablesUpdated(_db.allTables);
     return RestoreResult(preview.totalRows, incoming.length);
@@ -458,6 +490,8 @@ class BackupService {
       }
     });
     await _db.seedDefaultCategories();
+    // The wipe also cleared the audit log; start it again with this event.
+    await _db.auditEvent('backup', 'clear_financial_data');
     _db.markTablesUpdated(_db.allTables);
     for (final n in await _receipts.list()) {
       await _receipts.delete(n);

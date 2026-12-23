@@ -31,8 +31,20 @@ abstract class NotificationGateway {
     String? payload,
   });
 
-  /// Routes carried by notifications the user tapped.
+  /// Payloads carried by notifications the user tapped while the app ran.
   Stream<String> get taps;
+
+  /// Payload of the notification that launched the app from a closed state
+  /// (null if it was not started by a notification).
+  Future<String?> launchPayload();
+
+  /// Re-reads the device time zone, so reminders are scheduled for the
+  /// correct local time after the user travels or changes zone.
+  Future<void> refreshTimeZone();
+
+  /// Whether the OS currently lets the app show notifications. The user can
+  /// revoke this in system settings at any time.
+  Future<bool> permissionGranted();
 }
 
 /// Used where the OS offers nothing (web, unsupported desktop) and in tests.
@@ -64,15 +76,32 @@ class NoopNotificationGateway implements NotificationGateway {
   }) async {}
   @override
   Stream<String> get taps => const Stream.empty();
+  @override
+  Future<String?> launchPayload() async => null;
+  @override
+  Future<void> refreshTimeZone() async {}
+  @override
+  Future<bool> permissionGranted() async => false;
 }
 
 /// Test double that records what would have been shown or scheduled.
 class RecordingNotificationGateway extends NoopNotificationGateway {
-  final scheduled = <({int id, String title, DateTime at})>[];
-  final shown = <({int id, String title})>[];
+  final scheduled = <({int id, String title, DateTime at, String? payload})>[];
+  final shown = <({int id, String title, String? payload})>[];
   var cancelled = 0;
+  var timeZoneRefreshes = 0;
+
+  /// Set to false to simulate the user revoking the permission.
+  bool granted = true;
+  String? launch;
   @override
   bool get available => true;
+  @override
+  Future<String?> launchPayload() async => launch;
+  @override
+  Future<void> refreshTimeZone() async => timeZoneRefreshes++;
+  @override
+  Future<bool> permissionGranted() async => granted;
   @override
   bool get canSchedule => true;
   @override
@@ -90,14 +119,14 @@ class RecordingNotificationGateway extends NoopNotificationGateway {
     required String body,
     required DateTime at,
     String? payload,
-  }) async => scheduled.add((id: id, title: title, at: at));
+  }) async => scheduled.add((id: id, title: title, at: at, payload: payload));
   @override
   Future<void> showNow({
     required int id,
     required String title,
     required String body,
     String? payload,
-  }) async => shown.add((id: id, title: title));
+  }) async => shown.add((id: id, title: title, payload: payload));
 }
 
 class LocalNotificationGateway implements NotificationGateway {
@@ -131,18 +160,76 @@ class LocalNotificationGateway implements NotificationGateway {
   @override
   Stream<String> get taps => _taps.stream;
 
+  bool _tzLoaded = false;
+
   @override
-  Future<void> init() async {
-    if (_ready || kIsWeb) return;
+  Future<void> refreshTimeZone() async {
+    if (kIsWeb) return;
     try {
-      tzdata.initializeTimeZones();
+      if (!_tzLoaded) {
+        tzdata.initializeTimeZones();
+        _tzLoaded = true;
+      }
       final info = await FlutterTimezone.getLocalTimezone();
       tz.setLocalLocation(tz.getLocation(info.identifier));
+      _schedulingWorks = true;
     } catch (_) {
       // Without the device zone, scheduling falls back to UTC; disable it
       // rather than fire at the wrong time.
       _schedulingWorks = false;
     }
+  }
+
+  @override
+  Future<String?> launchPayload() async {
+    if (!_ready) return null;
+    try {
+      final d = await _plugin.getNotificationAppLaunchDetails();
+      if (d == null || !d.didNotificationLaunchApp) return null;
+      return d.notificationResponse?.payload;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<bool> permissionGranted() async {
+    if (!_ready) return false;
+    try {
+      switch (defaultTargetPlatform) {
+        case TargetPlatform.android:
+          return await _plugin
+                  .resolvePlatformSpecificImplementation<
+                    AndroidFlutterLocalNotificationsPlugin
+                  >()
+                  ?.areNotificationsEnabled() ??
+              false;
+        case TargetPlatform.iOS:
+          final p = await _plugin
+              .resolvePlatformSpecificImplementation<
+                IOSFlutterLocalNotificationsPlugin
+              >()
+              ?.checkPermissions();
+          return p?.isEnabled ?? false;
+        case TargetPlatform.macOS:
+          final p = await _plugin
+              .resolvePlatformSpecificImplementation<
+                MacOSFlutterLocalNotificationsPlugin
+              >()
+              ?.checkPermissions();
+          return p?.isEnabled ?? false;
+        default:
+          return true;
+      }
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> init() async {
+    if (_ready || kIsWeb) return;
+    await refreshTimeZone();
     try {
       await _plugin.initialize(
         settings: const InitializationSettings(

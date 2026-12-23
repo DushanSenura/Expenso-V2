@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../../design_system/components/error_state.dart';
+import '../../../core/utils/app_dates.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/database/app_database.dart';
@@ -61,11 +62,9 @@ class InsightsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Insights')),
       body: async.when(
         loading: () => const Center(child: BrandLoader()),
-        error: (_, _) => Center(
-          child: TextButton(
-            onPressed: () => ref.invalidate(insightsProvider),
-            child: const Text('Could not load insights. Retry'),
-          ),
+        error: (_, _) => ErrorState(
+          what: 'insights',
+          onRetry: () => ref.invalidate(insightsProvider),
         ),
         data: (list) => list.isEmpty
             ? const EmptyState(
@@ -102,11 +101,9 @@ class FinancialHealthScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Financial health')),
       body: async.when(
         loading: () => const Center(child: BrandLoader()),
-        error: (_, _) => Center(
-          child: TextButton(
-            onPressed: () => ref.invalidate(healthProvider),
-            child: const Text('Could not calculate. Retry'),
-          ),
+        error: (_, _) => ErrorState(
+          what: 'your financial health score',
+          onRetry: () => ref.invalidate(healthProvider),
         ),
         data: (h) {
           final total = h.total;
@@ -247,7 +244,11 @@ class _CashForecastState extends ConsumerState<CashForecastScreen> {
           const SizedBox(height: AppSpacing.lg),
           async.when(
             loading: () => const Center(child: BrandLoader()),
-            error: (_, _) => const Text('Could not build the forecast.'),
+            error: (_, _) => ErrorState(
+              compact: true,
+              what: 'the forecast',
+              onRetry: () => ref.invalidate(forecastProvider(_days)),
+            ),
             data: (f) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -288,7 +289,8 @@ class _CashForecastState extends ConsumerState<CashForecastScreen> {
                 MoneyLineChart(
                   values: [for (final d in f.daily) d.balance],
                   labels: [
-                    for (final d in f.daily) DateFormat.Md().format(d.day),
+                    for (final d in f.daily)
+                      AppDates.numericMonthDay().format(d.day),
                   ],
                   currency: cur,
                   hidden: hidden,
@@ -313,7 +315,7 @@ class _CashForecastState extends ConsumerState<CashForecastScreen> {
                     contentPadding: EdgeInsets.zero,
                     title: Text(i.label),
                     subtitle: Text(
-                      '${i.source} · ${DateFormat.MMMd().format(i.date)}',
+                      '${i.source} · ${AppDates.monthDay().format(i.date)}',
                     ),
                     trailing: Text(
                       '${i.amountMinor >= 0 ? '+' : '-'}${fmt(i.amountMinor.abs())}',
@@ -367,10 +369,14 @@ class _WeeklyReviewState extends ConsumerState<WeeklyReviewScreen> {
       appBar: AppBar(title: const Text('Weekly review')),
       body: async.when(
         loading: () => const Center(child: BrandLoader()),
-        error: (_, _) =>
-            const Center(child: Text('Could not build this review.')),
+        error: (_, _) => ErrorState(
+          what: 'this review',
+          onRetry: () => ref.invalidate(
+            weeklyReviewProvider(DateTime(_day.year, _day.month, _day.day)),
+          ),
+        ),
         data: (r) {
-          final df = DateFormat.MMMd();
+          final df = AppDates.monthDay();
           final isCurrent =
               !now.isBefore(r.window.from) && !now.isAfter(r.window.to);
           return ListView(

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/app_dates.dart';
 import '../../../design_system/glass/glass_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_tokens.dart';
@@ -122,7 +122,7 @@ class GoalDetailScreen extends ConsumerWidget {
       monthlyPace: pace,
       now: now,
     );
-    final df = DateFormat.yMMMd();
+    final df = AppDates.date();
     final archived = g.goal.isArchived;
 
     return Scaffold(
@@ -294,7 +294,7 @@ class GoalDetailScreen extends ConsumerWidget {
                 '${e.amountMinor > 0 ? '+' : '-'}${fmt(e.amountMinor.abs())}',
               ),
               subtitle: Text(
-                '${DateFormat.yMMMd().add_jm().format(e.occurredAt)}'
+                '${AppDates.date().add_jm().format(e.occurredAt)}'
                 '${e.source == 'automation' ? ' · automatic' : ''}'
                 '${e.note == null ? '' : ' · ${e.note}'}',
               ),

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:expenso_v2/core/database/app_database.dart';
 import 'package:expenso_v2/core/money/money.dart';
@@ -75,6 +76,13 @@ void main() {
     return a;
   }
 
+  /// Row counts must be identical except audit_logs, which gains exactly the
+  /// one event describing the (failed) restore.
+  void expectOnlyAuditGrew(Map<String, int> now, Map<String, int> before) {
+    expect(now['audit_logs'], before['audit_logs']! + 1);
+    expect({...now}..remove('audit_logs'), {...before}..remove('audit_logs'));
+  }
+
   Future<Map<String, int>> counts() async => {
     for (final t in db.allTables)
       t.actualTableName:
@@ -104,7 +112,8 @@ void main() {
       expect(preview.tableCounts['transactions'], 1);
       final result = await backup.restore(preview);
       expect(result.receipts, 1);
-      expect(await counts(), before);
+      // Everything is reproduced; the only addition is the restore event.
+      expectOnlyAuditGrew(await counts(), before);
       expect((await accounts.watchAll().first).single.balanceMinor, balBefore);
       expect((await accounts.watchAll().first).single.account.id, acct);
       final tx = (await db.select(db.transactions).get()).single;
@@ -204,7 +213,7 @@ void main() {
     );
     final before = await counts();
     await expectLater(backup.restore(preview), throwsA(isA<BackupException>()));
-    expect(await counts(), before);
+    expectOnlyAuditGrew(await counts(), before);
   });
 
   test(
@@ -234,7 +243,7 @@ void main() {
         backup.restore(preview),
         throwsA(isA<BackupException>()),
       );
-      expect(await counts(), before);
+      expectOnlyAuditGrew(await counts(), before);
       expect((await db.select(db.accounts).get()).single.name, 'Live');
     },
   );
@@ -294,6 +303,71 @@ void main() {
       expect((await db.select(db.categories).get()).isNotEmpty, isTrue);
     },
   );
+
+  test(
+    'a backup made before the merchant directory restores with merchants rebuilt',
+    () async {
+      await seed();
+      final doc =
+          jsonDecode(utf8.decode(await backup.createBackup()))
+              as Map<String, dynamic>;
+      (doc['tables'] as Map).remove('merchants');
+      doc['schemaVersion'] = 6;
+      final old = Uint8List.fromList(utf8.encode(jsonEncode(doc)));
+
+      await backup.clearFinancialData();
+      final preview = await backup.inspect(old);
+      await backup.restore(preview);
+      final m = await db.select(db.merchants).get();
+      expect(m.map((x) => x.name), ['Keells']);
+      expect(
+        (await db.select(db.transactions).get()).single.merchant,
+        'Keells',
+      );
+    },
+  );
+
+  test(
+    'a backup whose tags predate colour and archive restores with defaults',
+    () async {
+      await seed();
+      final doc =
+          jsonDecode(utf8.decode(await backup.createBackup()))
+              as Map<String, dynamic>;
+      for (final row in (doc['tables'] as Map)['tags'] as List) {
+        (row as Map)
+          ..remove('color_value')
+          ..remove('is_archived');
+      }
+      doc['schemaVersion'] = 7;
+      final old = Uint8List.fromList(utf8.encode(jsonEncode(doc)));
+      await backup.clearFinancialData();
+      await backup.restore(await backup.inspect(old));
+      final t = (await db.select(db.tags).get()).single;
+      expect(t.name, 'food');
+      expect(t.isArchived, isFalse);
+      expect(t.colorValue, isNull);
+      final tx = (await db.select(db.transactions).get()).single;
+      expect((await txs.getDetail(tx.id)).tagNames, ['food']);
+    },
+  );
+
+  test('tag colour and archive state survive backup and restore', () async {
+    await seed();
+    final id = (await db.select(db.tags).get()).single.id;
+    await (db.update(db.tags)..where((t) => t.id.equals(id))).write(
+      const TagsCompanion(
+        colorValue: Value(0xFF3B82F6),
+        isArchived: Value(true),
+      ),
+    );
+    final bytes = await backup.createBackup();
+    await backup.clearFinancialData();
+    await backup.restore(await backup.inspect(bytes));
+    final t = (await db.select(db.tags).get()).single;
+    expect(t.colorValue, 0xFF3B82F6);
+    expect(t.isArchived, isTrue);
+  });
 
   test('receipt store refuses path tricks', () async {
     expect(() => receipts.read('../secret'), throwsArgumentError);

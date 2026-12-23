@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../../design_system/components/error_state.dart';
+import '../../../core/utils/app_dates.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/database/app_database.dart';
@@ -18,6 +19,8 @@ import '../../settings/application/finance_settings.dart';
 import '../../../core/utils/dialogs.dart';
 import '../../../design_system/glass/glass_dialog.dart';
 import '../data/template_repository.dart';
+import '../../merchants/data/merchant_repository.dart';
+import '../../tags/data/tag_repository.dart';
 import '../data/transaction_repository.dart';
 import 'receipt_widgets.dart';
 import '../domain/transaction_input.dart';
@@ -72,9 +75,29 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
 
   bool get _editing => widget.initial != null;
 
+  /// A directory merchant can carry a default category; use it only when the
+  /// user has not chosen one yet, and only if it fits this transaction type.
+  Future<void> _applyMerchantDefault(String name) async {
+    if (_categoryId != null || _split || _type == TxType.transfer) return;
+    final defaults = await ref
+        .read(merchantRepositoryProvider)
+        .defaultCategories();
+    final id = defaults[name.trim().toLowerCase()];
+    if (id == null || !mounted || _categoryId != null) return;
+    final fits = ref
+        .read(categoriesProvider)
+        .any((c) => c.id == id && c.kind == _type);
+    if (fits) setState(() => _categoryId = id);
+  }
+
   @override
   void initState() {
     super.initState();
+    _merchantFocus.addListener(() {
+      if (!_merchantFocus.hasFocus && _merchant.text.trim().isNotEmpty) {
+        _applyMerchantDefault(_merchant.text);
+      }
+    });
     _accountId = widget.initialAccountId;
     final d = widget.initial;
     if (d != null) {
@@ -406,7 +429,10 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       ),
       body: accountsAsync.when(
         loading: () => const Center(child: BrandLoader()),
-        error: (_, _) => const Center(child: Text('Could not load accounts.')),
+        error: (_, _) => ErrorState(
+          what: 'accounts',
+          onRetry: () => ref.invalidate(accountsProvider),
+        ),
         data: (accounts) {
           if (accounts.isEmpty) {
             return Center(
@@ -600,6 +626,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                   focusNode: _merchantFocus,
                   suggestions:
                       ref.watch(merchantSuggestionsProvider).value ?? const [],
+                  onPicked: _applyMerchantDefault,
                 ),
               ],
               const SizedBox(height: AppSpacing.md),
@@ -613,7 +640,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.event),
-                title: Text(DateFormat.yMMMEd().add_jm().format(_date)),
+                title: Text(AppDates.weekdayDate().add_jm().format(_date)),
                 onTap: _pickDate,
               ),
               if (receiptsSupported && _type != TxType.transfer)
@@ -674,6 +701,38 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                         onDeleted: () => setState(() => _tags.remove(tag)),
                       ),
                   ],
+                ),
+                Builder(
+                  builder: (context) {
+                    final chosen = _tags.map((e) => e.toLowerCase()).toSet();
+                    final free = [
+                      for (final g
+                          in ref.watch(tagsProvider).value ?? const <Tag>[])
+                        if (!g.isArchived &&
+                            !chosen.contains(g.name.toLowerCase()))
+                          g,
+                    ];
+                    if (free.isEmpty) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.sm),
+                      child: Wrap(
+                        spacing: AppSpacing.sm,
+                        children: [
+                          for (final g in free.take(12))
+                            ActionChip(
+                              avatar: Icon(
+                                Icons.sell,
+                                size: 16,
+                                color: Color(tagColorOf(g)),
+                              ),
+                              label: Text(g.name),
+                              onPressed: () =>
+                                  setState(() => _tags.add(g.name)),
+                            ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
               ],
               if (_error != null)
@@ -820,10 +879,14 @@ class _MerchantField extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     required this.suggestions,
+    required this.onPicked,
   });
   final TextEditingController controller;
   final FocusNode focusNode;
   final List<String> suggestions;
+
+  /// Called with the merchant name when one is chosen from the directory.
+  final void Function(String name) onPicked;
 
   @override
   Widget build(BuildContext context) {
@@ -855,7 +918,13 @@ class _MerchantField extends StatelessWidget {
               shrinkWrap: true,
               children: [
                 for (final o in options)
-                  ListTile(title: Text(o), onTap: () => onSelected(o)),
+                  ListTile(
+                    title: Text(o),
+                    onTap: () {
+                      onSelected(o);
+                      onPicked(o);
+                    },
+                  ),
               ],
             ),
           ),

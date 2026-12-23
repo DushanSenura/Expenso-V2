@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../design_system/components/error_state.dart';
+import '../../../../core/utils/app_dates.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/money/money.dart';
@@ -76,11 +78,9 @@ class CashFlowCard extends ConsumerWidget {
             height: compact ? 140 : 220,
             child: async.when(
               loading: () => const LoadingSkeleton(height: 200),
-              error: (_, _) => Center(
-                child: TextButton(
-                  onPressed: () => ref.invalidate(flowProvider),
-                  child: const Text('Could not load chart. Retry'),
-                ),
+              error: (_, _) => ErrorState(
+                what: 'chart',
+                onRetry: () => ref.invalidate(flowProvider),
               ),
               data: (txs) {
                 final totals = totalsOf(txs);
@@ -184,8 +184,8 @@ class _Chart extends StatelessWidget {
   double _major(int minor) => minor / math.pow(10, currency.decimals);
 
   String _label(DateTime d) => switch (granularity) {
-    Granularity.day => DateFormat.Md().format(d),
-    Granularity.week => DateFormat.Md().format(d),
+    Granularity.day => AppDates.numericMonthDay().format(d),
+    Granularity.week => AppDates.numericMonthDay().format(d),
     Granularity.month => DateFormat.MMM().format(d),
   };
 

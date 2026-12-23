@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../../design_system/components/error_state.dart';
+import '../../../core/utils/app_dates.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/database/app_database.dart';
@@ -62,11 +63,9 @@ class FixedDepositsScreen extends ConsumerWidget {
       ),
       body: async.when(
         loading: () => const Center(child: BrandLoader()),
-        error: (_, _) => Center(
-          child: TextButton(
-            onPressed: () => ref.invalidate(fixedDepositsProvider),
-            child: const Text('Could not load deposits. Retry'),
-          ),
+        error: (_, _) => ErrorState(
+          what: 'deposits',
+          onRetry: () => ref.invalidate(fixedDepositsProvider),
         ),
         data: (list) {
           if (list.isEmpty) {
@@ -142,7 +141,7 @@ class FixedDepositsScreen extends ConsumerWidget {
                                 return switch (p) {
                                   FdPhase.closed => 'Closed',
                                   FdPhase.matured =>
-                                    'Matured ${DateFormat.yMMMd().format(f.maturityDate)}',
+                                    'Matured ${AppDates.date().format(f.maturityDate)}',
                                   FdPhase.active =>
                                     '${(f.rateBp / 100).toStringAsFixed(2)}% · $d day(s) to maturity',
                                 };
@@ -199,7 +198,7 @@ class FixedDepositDetailScreen extends ConsumerWidget {
       compounding: Compounding.parse(f.compounding),
     );
     String fmt(int m) => hidden ? '••••' : Money(m, cur).format();
-    final df = DateFormat.yMMMd();
+    final df = AppDates.date();
     final remaining = daysBetween(now, f.maturityDate);
     final total = (daysBetween(f.startDate, f.maturityDate)).clamp(1, 100000);
     final progress = (daysBetween(f.startDate, now) / total).clamp(0.0, 1.0);
@@ -401,7 +400,7 @@ class _FdFormState extends ConsumerState<FixedDepositFormScreen> {
       _notes.text = f.notes ?? '';
     }
     final Currency cur = _currency ?? ref.watch(primaryCurrencyProvider);
-    final df = DateFormat.yMMMd();
+    final df = AppDates.date();
     Future<DateTime?> pick(DateTime d) => showDatePicker(
       context: context,
       initialDate: d,

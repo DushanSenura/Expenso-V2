@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/utils/app_dates.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/money/money.dart';
@@ -257,7 +258,7 @@ class _DayHeader extends StatelessWidget {
     final diff = today.difference(h.day).inDays;
     if (diff == 0) return 'Today';
     if (diff == 1) return 'Yesterday';
-    return DateFormat.yMMMEd().format(h.day);
+    return AppDates.weekdayDate().format(h.day);
   }
 
   @override

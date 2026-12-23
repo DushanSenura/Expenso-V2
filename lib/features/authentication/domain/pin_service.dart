@@ -28,6 +28,7 @@ class PinService {
   static const maxFreeAttempts = 5;
   static const _kSalt = 'pin_salt';
   static const _kHash = 'pin_hash';
+  static const _kIter = 'pin_iter';
   static const _kFails = 'pin_fail_count';
   static const _kLockUntil = 'pin_lock_until';
 
@@ -44,7 +45,11 @@ class PinService {
     }
     final salt = _hasher.newSalt();
     await _store.write(_kSalt, base64Encode(salt));
-    await _store.write(_kHash, base64Encode(_hasher.hash(pin, salt)));
+    await _store.write(
+      _kHash,
+      base64Encode(await _hasher.hashAsync(pin, salt)),
+    );
+    await _store.write(_kIter, '${_hasher.iterations}');
     await _resetFailures();
   }
 
@@ -61,7 +66,15 @@ class PinService {
     final hash = await _store.read(_kHash);
     if (salt == null || hash == null) return const PinCheck(PinResult.wrong);
 
-    if (_hasher.verify(pin, base64Decode(salt), base64Decode(hash))) {
+    // Records written before the cost was stored used the legacy cost.
+    final stored =
+        int.tryParse(await _store.read(_kIter) ?? '') ??
+        PinHasher.legacyIterations;
+    final ok = await _hasher
+        .withIterations(stored)
+        .verifyAsync(pin, base64Decode(salt), base64Decode(hash));
+    if (ok) {
+      if (stored < _hasher.iterations) await setPin(pin); // upgrade in place
       await _resetFailures();
       return const PinCheck(PinResult.ok);
     }
@@ -82,6 +95,7 @@ class PinService {
   Future<void> clear() async {
     await _store.delete(_kSalt);
     await _store.delete(_kHash);
+    await _store.delete(_kIter);
     await _resetFailures();
   }
 

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/app_dates.dart';
 import '../../../design_system/glass/glass_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_tokens.dart';
@@ -54,7 +54,7 @@ class AutomationScreen extends ConsumerWidget {
     final t = Theme.of(context).textTheme;
     final pending = allocs.where((a) => a.status == 'pending').toList();
     final history = allocs.where((a) => a.status != 'pending').toList();
-    final df = DateFormat.yMMMd().add_jm();
+    final df = AppDates.date().add_jm();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Automatic savings')),

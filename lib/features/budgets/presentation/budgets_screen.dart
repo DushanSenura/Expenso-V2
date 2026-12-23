@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../../design_system/components/error_state.dart';
+import '../../../core/utils/app_dates.dart';
 import '../../../design_system/glass/glass_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/utils/dialogs.dart';
@@ -43,11 +44,9 @@ class BudgetsScreen extends ConsumerWidget {
             padding: EdgeInsets.all(AppSpacing.lg),
             child: LoadingSkeleton(height: 160),
           ),
-          error: (_, _) => Center(
-            child: TextButton(
-              onPressed: () => ref.invalidate(budgetProgressProvider),
-              child: const Text('Could not load budgets. Retry'),
-            ),
+          error: (_, _) => ErrorState(
+            what: 'budgets',
+            onRetry: () => ref.invalidate(budgetProgressProvider),
           ),
           data: (list) {
             return ListView(
@@ -299,7 +298,7 @@ class _BudgetCard extends StatelessWidget {
       window: b.window,
       now: DateTime.now(),
     );
-    final df = DateFormat.MMMd();
+    final df = AppDates.monthDay();
     return ClayCard(
       onTap: () => context.push('/budgets/${b.plan.id}'),
       semanticLabel: b.plan.name,

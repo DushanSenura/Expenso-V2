@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
 
+import '../../../core/utils/app_dates.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/file_io.dart';
@@ -174,7 +175,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     final w = ref.watch(reportWindowsProvider).window;
     final accounts = ref.watch(allAccountsProvider).value ?? const [];
     final t = Theme.of(context).textTheme;
-    final df = DateFormat.yMMMd();
+    final df = AppDates.date();
     return Scaffold(
       appBar: AppBar(title: const Text('Export')),
       body: AbsorbPointer(

@@ -16,6 +16,9 @@ void main() {
     await tester.tap(find.text('More').last);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Log out'), 300);
+    // Scroll on to the end so the button clears the floating bottom bar.
+    await tester.drag(find.byType(ListView).last, const Offset(0, -300));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
     expect(find.text('Log out?'), findsOneWidget);
@@ -29,6 +32,9 @@ void main() {
     await tester.tap(find.text('More').last);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Log out'), 300);
+    // Scroll on to the end so the button clears the floating bottom bar.
+    await tester.drag(find.byType(ListView).last, const Offset(0, -300));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
     expect(find.text('Set a PIN to log out'), findsOneWidget);

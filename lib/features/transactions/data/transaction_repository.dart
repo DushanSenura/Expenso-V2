@@ -7,6 +7,7 @@ import '../../../core/database/database_provider.dart';
 import '../../../core/errors/finance_exception.dart';
 import '../../../core/utils/ids.dart';
 import '../../savings_automation/data/automation_service.dart';
+import '../../merchants/data/merchant_repository.dart';
 import '../domain/transaction_input.dart';
 
 class TransactionRepository {
@@ -46,7 +47,35 @@ class TransactionRepository {
   Future<TransactionDetail> delete(String id) async {
     late TransactionDetail snapshot;
     await _db.transaction(() async {
-      snapshot = await getDetail(id);
+      final base = await getDetail(id);
+      // A bill payment or auto-posted occurrence must not outlive the money
+      // movement it describes: the bill becomes unpaid again and the
+      // occurrence returns to "pending" so the user can confirm or skip it.
+      final payments = await (_db.select(
+        _db.obligationPayments,
+      )..where((p) => p.transactionId.equals(id))).get();
+      final occurrences = await (_db.select(
+        _db.recurringOccurrences,
+      )..where((o) => o.transactionId.equals(id))).get();
+      snapshot = TransactionDetail(
+        base.tx,
+        base.splits,
+        base.tagIds,
+        base.tagNames,
+        payments: payments,
+        occurrences: occurrences,
+      );
+      await (_db.delete(
+        _db.obligationPayments,
+      )..where((p) => p.transactionId.equals(id))).go();
+      await (_db.update(
+        _db.recurringOccurrences,
+      )..where((o) => o.transactionId.equals(id))).write(
+        const RecurringOccurrencesCompanion(
+          status: Value('pending'),
+          transactionId: Value(null),
+        ),
+      );
       await _deleteRows(id);
       await _db.audit('transaction', id, 'delete', snapshot.tx.type);
     });
@@ -68,6 +97,19 @@ class TransactionRepository {
                 tagId: tagId,
               ),
             );
+      }
+      for (final p in d.payments) {
+        await _db.into(_db.obligationPayments).insert(p);
+      }
+      for (final o in d.occurrences) {
+        await (_db.update(
+          _db.recurringOccurrences,
+        )..where((x) => x.id.equals(o.id))).write(
+          RecurringOccurrencesCompanion(
+            status: Value(o.status),
+            transactionId: Value(d.tx.id),
+          ),
+        );
       }
       await _db.audit('transaction', d.tx.id, 'restore', d.tx.type);
     });
@@ -109,6 +151,9 @@ class TransactionRepository {
     await _checkCategoryKinds(i);
 
     final now = DateTime.now();
+    final merchant = i.type == TxType.transfer
+        ? null
+        : await ensureMerchant(_db, i.merchant);
     await _db
         .into(_db.transactions)
         .insert(
@@ -121,7 +166,7 @@ class TransactionRepository {
             toAccountId: Value(i.toAccountId),
             toAmountMinor: Value(i.toAmountMinor),
             categoryId: Value(i.categoryId),
-            merchant: Value(_clean(i.merchant)),
+            merchant: Value(merchant),
             description: Value(_clean(i.description)),
             notes: Value(_clean(i.notes)),
             receiptFile: Value(i.receiptFile),
@@ -178,7 +223,13 @@ class TransactionRepository {
         await (_db.select(_db.tags)
               ..where((t) => t.name.lower().equals(name.toLowerCase())))
             .getSingleOrNull();
-    if (existing != null) return existing.id;
+    if (existing != null) {
+      if (existing.isArchived) {
+        await (_db.update(_db.tags)..where((t) => t.id.equals(existing.id)))
+            .write(const TagsCompanion(isArchived: Value(false)));
+      }
+      return existing.id;
+    }
     final id = newId();
     await _db.into(_db.tags).insert(TagsCompanion.insert(id: id, name: name));
     return id;
@@ -225,6 +276,9 @@ class TransactionRepository {
       final p = '%$text%';
       c.add(t.description.like(p) | t.merchant.like(p) | t.notes.like(p));
     }
+    if (f.merchants.isNotEmpty) {
+      c.add(t.merchant.lower().isIn(f.merchants.map((m) => m.toLowerCase())));
+    }
     if (f.types.isNotEmpty) c.add(t.type.isIn(f.types));
     if (f.accountIds.isNotEmpty) {
       c.add(t.accountId.isIn(f.accountIds) | t.toAccountId.isIn(f.accountIds));
@@ -236,10 +290,19 @@ class TransactionRepository {
       c.add(t.categoryId.isIn(f.categoryIds) | t.id.isInQuery(sub));
     }
     if (f.tagIds.isNotEmpty) {
-      final sub = _db.selectOnly(_db.transactionTags)
-        ..addColumns([_db.transactionTags.transactionId])
-        ..where(_db.transactionTags.tagId.isIn(f.tagIds));
-      c.add(t.id.isInQuery(sub));
+      if (f.tagMatchAll) {
+        for (final id in f.tagIds) {
+          final sub = _db.selectOnly(_db.transactionTags)
+            ..addColumns([_db.transactionTags.transactionId])
+            ..where(_db.transactionTags.tagId.equals(id));
+          c.add(t.id.isInQuery(sub));
+        }
+      } else {
+        final sub = _db.selectOnly(_db.transactionTags)
+          ..addColumns([_db.transactionTags.transactionId])
+          ..where(_db.transactionTags.tagId.isIn(f.tagIds));
+        c.add(t.id.isInQuery(sub));
+      }
     }
     if (f.from != null) c.add(t.occurredAt.isBiggerOrEqualValue(f.from!));
     if (f.to != null) c.add(t.occurredAt.isSmallerOrEqualValue(f.to!));
@@ -299,17 +362,20 @@ class TransactionRepository {
     _db.tags,
   )..orderBy([(t) => OrderingTerm.asc(t.name)])).watch();
 
-  /// Most recently used merchants, for quick entry suggestions.
+  /// Active directory merchants, most recently used first, for suggestions.
   Future<List<String>> recentMerchants({int limit = 30}) async {
     final rows = await _db
         .customSelect(
-          'SELECT merchant, MAX(occurred_at) AS last FROM transactions '
-          'WHERE merchant IS NOT NULL GROUP BY merchant ORDER BY last DESC LIMIT ?',
+          'SELECT m.name AS name FROM merchants m LEFT JOIN ('
+          'SELECT LOWER(TRIM(merchant)) AS k, MAX(occurred_at) AS last '
+          'FROM transactions WHERE merchant IS NOT NULL GROUP BY 1) t '
+          'ON t.k = LOWER(m.name) WHERE m.is_archived = 0 '
+          'ORDER BY t.last IS NULL, t.last DESC, m.name LIMIT ?',
           variables: [Variable.withInt(limit)],
-          readsFrom: {_db.transactions},
+          readsFrom: {_db.transactions, _db.merchants},
         )
         .get();
-    return rows.map((r) => r.read<String>('merchant')).toList();
+    return rows.map((r) => r.read<String>('name')).toList();
   }
 }
 

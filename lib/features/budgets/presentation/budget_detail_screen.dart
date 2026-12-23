@@ -4,8 +4,9 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../../design_system/components/error_state.dart';
+import '../../../core/utils/app_dates.dart';
 import '../../../app/router/route_names.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_tokens.dart';
@@ -66,7 +67,7 @@ class BudgetDetailScreen extends ConsumerWidget {
       now: now,
     );
     String fmt(int minor) => hidden ? '••••' : Money(minor, cur).format();
-    final df = DateFormat.MMMd();
+    final df = AppDates.monthDay();
 
     return Scaffold(
       appBar: AppBar(
@@ -214,7 +215,7 @@ class _History extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).textTheme;
     final async = ref.watch(budgetHistoryProvider(plan));
-    final df = DateFormat.MMMd();
+    final df = AppDates.monthDay();
     return ClayCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -226,7 +227,11 @@ class _History extends ConsumerWidget {
               padding: EdgeInsets.all(AppSpacing.lg),
               child: Center(child: BrandLoader()),
             ),
-            error: (_, _) => const Text('Could not load history.'),
+            error: (_, _) => ErrorState(
+              compact: true,
+              what: 'history',
+              onRetry: () => ref.invalidate(budgetHistoryProvider(plan)),
+            ),
             data: (rows) {
               if (rows.every((r) => r.spent == 0)) {
                 return Text(

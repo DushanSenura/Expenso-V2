@@ -5,6 +5,10 @@ import 'package:expenso_v2/core/money/money.dart';
 import 'package:expenso_v2/features/accounts/data/account_repository.dart';
 import 'package:expenso_v2/features/dashboard/data/dashboard_repository.dart';
 import 'package:expenso_v2/features/dashboard/domain/dashboard_calculations.dart';
+import 'package:expenso_v2/features/merchants/data/merchant_repository.dart';
+import 'package:expenso_v2/features/audit/data/audit_repository.dart';
+import 'package:expenso_v2/features/audit/domain/audit_describe.dart';
+import 'package:expenso_v2/features/tags/data/tag_repository.dart';
 import 'package:expenso_v2/features/transactions/data/transaction_repository.dart';
 import 'package:expenso_v2/features/transactions/domain/transaction_input.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -158,4 +162,118 @@ void main() {
     );
     expect(splits, contains('idx_splits_tx'));
   });
+
+  test(
+    'merchant directory, backfill and merchant filter at $rows rows',
+    () async {
+      await timed('merchant backfill', () async {
+        await db.backfillMerchants();
+        expect((await db.select(db.merchants).get()).length, 200);
+      });
+      await timed('merchant directory', () async {
+        final list = await MerchantRepository(db).watchDirectory().first;
+        expect(list.length, 200);
+        expect(list.fold<int>(0, (a, s) => a + s.transactionCount), rows);
+      });
+      await timed('merchant filter', () async {
+        final r = await TransactionRepository(db)
+            .watch(
+              const TransactionFilter(merchants: {'merchant 7'}),
+              limit: 40,
+            )
+            .first;
+        expect(r.length, 40);
+      });
+    },
+  );
+
+  test('tag directory, merge and multi-tag filter at $rows rows', () async {
+    final tagIds = [for (var i = 0; i < 30; i++) 'pt$i'];
+    await db.batch((b) {
+      b.insertAll(db.tags, [
+        for (final id in tagIds) TagsCompanion.insert(id: id, name: id),
+      ]);
+      b.insertAll(db.transactionTags, [
+        for (var i = 0; i < rows; i++)
+          TransactionTagsCompanion.insert(
+            transactionId: 'tx$i',
+            tagId: tagIds[i % 30],
+          ),
+        for (var i = 0; i < rows; i += 3)
+          TransactionTagsCompanion.insert(
+            transactionId: 'tx$i',
+            tagId: tagIds[(i + 1) % 30],
+          ),
+      ]);
+    });
+    final repo = TagRepository(db);
+    await timed('tag directory', () async {
+      final l = await repo.watchDirectory().first;
+      expect(l.length, 30);
+    });
+    await timed('tag filter (all of 2)', () async {
+      final r = await TransactionRepository(db)
+          .watch(
+            const TransactionFilter(tagIds: {'pt0', 'pt1'}, tagMatchAll: true),
+            limit: 40,
+          )
+          .first;
+      expect(r, isNotEmpty);
+    });
+    await timed('tag merge', () async {
+      final moved = await repo.merge('pt5', 'pt6');
+      expect(moved, greaterThan(500));
+    });
+  });
+
+  test(
+    'activity history paging, filtering and counting at 50,000 entries',
+    () async {
+      final types = ['transaction', 'account', 'budget', 'tag', 'security'];
+      await db.batch((b) {
+        b.insertAll(db.auditLogs, [
+          for (var i = 0; i < 50000; i++)
+            AuditLogsCompanion.insert(
+              id: 'al$i',
+              entityType: types[i % types.length],
+              entityId: 'e${i % 997}',
+              action: i % 3 == 0 ? 'update' : 'create',
+              createdAt: now.subtract(Duration(minutes: i)),
+            ),
+        ]);
+      });
+      final repo = AuditRepository(db);
+      await timed('activity page 1', () async {
+        expect(
+          (await repo.watch(const AuditFilter(), limit: 50).first).length,
+          50,
+        );
+      });
+      await timed('activity group filter', () async {
+        final r = await repo
+            .watch(const AuditFilter(groups: {AuditGroup.security}), limit: 50)
+            .first;
+        expect(r.length, 50);
+      });
+      await timed('activity date range', () async {
+        final r = await repo
+            .watch(
+              AuditFilter(from: now.subtract(const Duration(days: 2)), to: now),
+              limit: 50,
+            )
+            .first;
+        expect(r.length, 50);
+      });
+      await timed('activity text search', () async {
+        await repo.watch(const AuditFilter(query: 'security'), limit: 50).first;
+      });
+      await timed('activity references for a page', () async {
+        final page = await repo.watch(const AuditFilter(), limit: 50).first;
+        await repo.referencesFor(page);
+      });
+      await timed('activity count', () async {
+        expect(await repo.count(), greaterThanOrEqualTo(50000));
+      });
+    },
+  );
 }

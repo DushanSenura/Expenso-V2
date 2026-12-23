@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../design_system/components/error_state.dart';
+import '../../../core/utils/app_dates.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/money/money.dart';
@@ -63,7 +65,7 @@ class _MoneyCalendarState extends ConsumerState<MoneyCalendarScreen> {
     final w = _window;
     final events = ref.watch(calendarEventsProvider(w));
     final title = _view == _View.week
-        ? '${DateFormat.MMMd().format(w.from)} – ${DateFormat.MMMd().format(w.to)}'
+        ? '${AppDates.monthDay().format(w.from)} – ${AppDates.monthDay().format(w.to)}'
         : DateFormat.yMMMM().format(_focus);
     return Scaffold(
       appBar: AppBar(title: const Text('Money calendar')),
@@ -113,8 +115,10 @@ class _MoneyCalendarState extends ConsumerState<MoneyCalendarScreen> {
           Expanded(
             child: events.when(
               loading: () => const Center(child: BrandLoader()),
-              error: (_, _) =>
-                  const Center(child: Text('Could not load the calendar.')),
+              error: (_, _) => ErrorState(
+                what: 'the calendar',
+                onRetry: () => ref.invalidate(calendarEventsProvider(w)),
+              ),
               data: (list) {
                 final byDay = <DateTime, List<CalendarEvent>>{};
                 for (final e in list) {
@@ -224,7 +228,7 @@ class _MonthView extends StatelessWidget {
                       return Semantics(
                         button: true,
                         label:
-                            '${DateFormat.MMMMd().format(d)}, ${ev.length} item(s)',
+                            '${AppDates.longMonthDay().format(d)}, ${ev.length} item(s)',
                         child: GestureDetector(
                           onTap: () => onSelect(d),
                           child: AnimatedContainer(
@@ -375,7 +379,10 @@ class _Agenda extends StatelessWidget {
         for (final d in days) ...[
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.md, bottom: 4),
-            child: Text(DateFormat.MMMEd().format(d), style: t.titleMedium),
+            child: Text(
+              AppDates.weekdayMonthDay().format(d),
+              style: t.titleMedium,
+            ),
           ),
           _EventList(events: byDay[d]!, shrink: true),
         ],
@@ -451,7 +458,7 @@ class _DaySheet extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(AppSpacing.lg),
               child: Text(
-                DateFormat.yMMMMEEEEd().format(day),
+                AppDates.longDate().format(day),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),

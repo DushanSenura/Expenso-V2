@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/database/audit.dart';
 
 import '../../../app/theme/theme_controller.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/security/secret_store.dart';
+import '../../../core/security/pin_hasher.dart';
 import '../data/biometric_service.dart';
 import '../domain/credential_service.dart';
 import '../domain/pin_service.dart';
@@ -10,17 +15,22 @@ import '../domain/pin_service.dart';
 final secretStoreProvider = Provider<SecretStore>(
   (_) => const PlatformSecretStore(),
 );
+
+/// Cost of PIN/password hashing; tests lower it.
+final pinHasherProvider = Provider((_) => const PinHasher());
 final biometricServiceProvider = Provider((_) => BiometricService());
 final pinServiceProvider = Provider(
   (ref) => PinService(
     ref.watch(secretStoreProvider),
     ref.watch(sharedPreferencesProvider),
+    hasher: ref.watch(pinHasherProvider),
   ),
 );
 final credentialServiceProvider = Provider(
   (ref) => CredentialService(
     ref.watch(secretStoreProvider),
     ref.watch(sharedPreferencesProvider),
+    hasher: ref.watch(pinHasherProvider),
   ),
 );
 
@@ -101,11 +111,23 @@ class SessionController extends Notifier<SessionState> {
 
   /// Called after a PIN has been stored via [PinService.setPin].
   Future<void> enableLock() async {
+    final changing = state.lockEnabled;
     await ref.read(sharedPreferencesProvider).setBool(_kLock, true);
     state = state.copyWith(lockEnabled: true);
+    await _event(changing ? 'pin_changed' : 'pin_set');
   }
 
-  Future<void> disableLock() async {
+  /// Fire-and-forget: the audit entry must never delay or block unlocking,
+  /// locking or resetting. [AppEventAuditing.auditEvent] swallows its errors.
+  Future<void> _event(String action, [String? detail]) async {
+    unawaited(
+      ref.read(appDatabaseProvider).auditEvent('security', action, detail),
+    );
+  }
+
+  /// [viaRecovery]: the PIN is being removed because the user proved their
+  /// identity with the recovery email and password.
+  Future<void> disableLock({bool viaRecovery = false}) async {
     final p = ref.read(sharedPreferencesProvider);
     await ref.read(pinServiceProvider).clear();
     await p.setBool(_kLock, false);
@@ -115,16 +137,20 @@ class SessionController extends Notifier<SessionState> {
       biometricsEnabled: false,
       locked: false,
     );
+    await _event(viaRecovery ? 'pin_reset_via_recovery' : 'pin_removed');
   }
 
   Future<void> setBiometrics(bool on) async {
     await ref.read(sharedPreferencesProvider).setBool(_kBio, on);
     state = state.copyWith(biometricsEnabled: on);
+    await _event(on ? 'biometrics_enabled' : 'biometrics_disabled');
   }
 
   Future<void> setAutoLockSeconds(int s) async {
     await ref.read(sharedPreferencesProvider).setInt(_kAuto, s);
+    final changed = s != state.autoLockSeconds;
     state = state.copyWith(autoLockSeconds: s);
+    if (changed) await _event('auto_lock_changed', '${s}s');
   }
 
   void unlock() => state = state.copyWith(locked: false);
@@ -153,6 +179,8 @@ class SessionController extends Notifier<SessionState> {
       }
     });
     await db.seedDefaultCategories();
+    // Written after the wipe, so the log starts with this event.
+    await _event('reset_all_data');
     await ref.read(pinServiceProvider).clear();
     await ref.read(credentialServiceProvider).clear();
     final p = ref.read(sharedPreferencesProvider);

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../../core/utils/app_dates.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/errors/finance_exception.dart';
 import '../../../core/money/money.dart';
@@ -129,7 +129,7 @@ class _RecurringFormState extends ConsumerState<RecurringFormScreen> {
         .watch(categoriesProvider)
         .where((c) => c.kind == _type)
         .toList();
-    final df = DateFormat.yMMMd();
+    final df = AppDates.date();
     return Scaffold(
       appBar: AppBar(
         title: Text(_editing ? 'Edit rule' : 'New recurring rule'),

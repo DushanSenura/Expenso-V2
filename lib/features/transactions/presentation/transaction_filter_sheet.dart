@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
+import '../../../core/utils/app_dates.dart';
 import '../../../app/theme/app_tokens.dart';
+import '../../../core/database/app_database.dart';
 import '../../../core/money/money.dart';
 import '../../../design_system/glass/glass_card.dart';
 import '../../accounts/data/account_repository.dart';
+import '../../../design_system/glass/glass_dialog.dart';
 import '../../categories/data/category_repository.dart';
+import '../../merchants/data/merchant_repository.dart';
 import '../../profile/data/primary_currency.dart';
 import '../application/transaction_list_controller.dart';
 import '../data/transaction_repository.dart';
@@ -69,6 +72,15 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
     );
   }
 
+  Future<void> _pickMerchant() async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => const _MerchantPicker(),
+    );
+    if (name == null || !mounted) return;
+    setState(() => _f = _f.copyWith(merchants: {..._f.merchants, name}));
+  }
+
   void _apply() {
     final cur = ref.read(primaryCurrencyProvider);
     int? parse(String s) =>
@@ -87,6 +99,8 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
         accountIds: next.accountIds,
         categoryIds: next.categoryIds,
         tagIds: next.tagIds,
+        tagMatchAll: next.tagMatchAll,
+        merchants: next.merchants,
         from: next.from,
         to: next.to,
         minMinor: lo,
@@ -104,8 +118,11 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
     final t = Theme.of(context).textTheme;
     final accounts = ref.watch(allAccountsProvider).value ?? const [];
     final cats = ref.watch(allCategoriesProvider).value ?? const [];
-    final tags = ref.watch(tagsProvider).value ?? const [];
-    final df = DateFormat.yMMMd();
+    final tags = [
+      for (final g in ref.watch(tagsProvider).value ?? const <Tag>[])
+        if (!g.isArchived || _f.tagIds.contains(g.id)) g,
+    ];
+    final df = AppDates.date();
     Widget chips<T>(
       Iterable<T> items,
       String Function(T) label,
@@ -180,7 +197,41 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                   () => _f = _f.copyWith(tagIds: _toggle(_f.tagIds, v)),
                 ),
               ),
+              if (_f.tagIds.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('Any tag')),
+                      ButtonSegment(value: true, label: Text('All tags')),
+                    ],
+                    selected: {_f.tagMatchAll},
+                    onSelectionChanged: (v) =>
+                        setState(() => _f = _f.copyWith(tagMatchAll: v.first)),
+                  ),
+                ),
             ],
+            const SizedBox(height: AppSpacing.md),
+            Text('Merchants', style: t.titleMedium),
+            Wrap(
+              spacing: AppSpacing.sm,
+              children: [
+                for (final m in _f.merchants)
+                  InputChip(
+                    label: Text(m),
+                    onDeleted: () => setState(
+                      () => _f = _f.copyWith(
+                        merchants: {..._f.merchants}..remove(m),
+                      ),
+                    ),
+                  ),
+                ActionChip(
+                  avatar: const Icon(Icons.add, size: 18),
+                  label: const Text('Add merchant'),
+                  onPressed: _pickMerchant,
+                ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.md),
             Text('Date range', style: t.titleMedium),
             Row(
@@ -253,6 +304,68 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Searchable list of directory merchants; pops with the chosen name.
+class _MerchantPicker extends ConsumerStatefulWidget {
+  const _MerchantPicker();
+  @override
+  ConsumerState<_MerchantPicker> createState() => _MerchantPickerState();
+}
+
+class _MerchantPickerState extends ConsumerState<_MerchantPicker> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final items =
+        ref
+            .watch(merchantDirectoryProvider((query: _q, archived: true)))
+            .value ??
+        const [];
+    return GlassAlertDialog(
+      title: const Text('Choose merchant'),
+      content: SizedBox(
+        width: 360,
+        height: 360,
+        child: Column(
+          children: [
+            TextField(
+              autofocus: true,
+              onChanged: (v) => setState(() => _q = v),
+              decoration: const InputDecoration(
+                hintText: 'Search',
+                prefixIcon: Icon(Icons.search),
+              ),
+            ),
+            Expanded(
+              child: items.isEmpty
+                  ? const Center(child: Text('No merchants found'))
+                  : ListView(
+                      children: [
+                        for (final s in items)
+                          ListTile(
+                            title: Text(s.merchant.name),
+                            subtitle: Text(
+                              '${s.transactionCount} transactions',
+                            ),
+                            onTap: () =>
+                                Navigator.pop(context, s.merchant.name),
+                          ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
     );
   }
 }

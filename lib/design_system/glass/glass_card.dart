@@ -6,8 +6,9 @@ import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_tokens.dart';
 
 /// Liquid-glass surface: backdrop blur, translucent fill, luminous border.
-/// Falls back to an opaque fill in high-contrast mode (our proxy for the OS
-/// "reduce transparency" preference) to stay readable and cheap.
+/// With "Reduce transparency" (or the OS high-contrast setting) it becomes an
+/// opaque card with a clearly visible outline and no blur: readable, and
+/// cheaper to draw on older devices.
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
@@ -30,8 +31,11 @@ class GlassCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         borderRadius: shape,
-        color: reduce ? p.surfaceHigh : null,
-        border: Border.all(color: p.glassBorder, width: 1),
+        color: reduce ? p.solidFill : null,
+        border: Border.all(
+          color: reduce ? p.solidBorder : p.glassBorder,
+          width: reduce ? 1.5 : 1,
+        ),
         gradient: reduce
             ? null
             : LinearGradient(

@@ -24,3 +24,22 @@ extension AuditLogging on AppDatabase {
     );
   }
 }
+
+/// Entity id used for events that are not about one record (app lock, backups).
+const auditAppEntity = 'app';
+
+extension AppEventAuditing on AppDatabase {
+  /// Records an app-level event (security, backup, reset). Best effort: a
+  /// failure to write the audit entry must never block or undo the action it
+  /// describes. [detail] must never contain a PIN, password, key or other
+  /// secret.
+  Future<void> auditEvent(
+    String entityType,
+    String action, [
+    String? detail,
+  ]) async {
+    try {
+      await audit(entityType, auditAppEntity, action, detail);
+    } catch (_) {}
+  }
+}

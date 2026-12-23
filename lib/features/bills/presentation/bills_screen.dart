@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../../design_system/components/error_state.dart';
+import '../../../core/utils/app_dates.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/money/money.dart';
 import '../../../design_system/clay/clay_card.dart';
@@ -33,11 +34,9 @@ class BillsScreen extends ConsumerWidget {
       ),
       body: async.when(
         loading: () => const Center(child: BrandLoader()),
-        error: (_, _) => Center(
-          child: TextButton(
-            onPressed: () => ref.invalidate(billsProvider),
-            child: const Text('Could not load bills. Retry'),
-          ),
+        error: (_, _) => ErrorState(
+          what: 'bills',
+          onRetry: () => ref.invalidate(billsProvider),
         ),
         data: (bills) {
           if (bills.isEmpty) {
@@ -96,7 +95,7 @@ class BillsScreen extends ConsumerWidget {
                                     : d == 0
                                     ? 'due today'
                                     : 'due in $d day(s)';
-                                return '${s.label} · $when · ${DateFormat.MMMd().format(b.nextDue!)}';
+                                return '${s.label} · $when · ${AppDates.monthDay().format(b.nextDue!)}';
                               }(), style: t.bodySmall),
                             ],
                           ),

@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
-import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../core/utils/app_dates.dart';
 import '../../../core/money/money.dart';
 
 class PdfLine {
@@ -72,7 +72,7 @@ Future<Uint8List> buildReportPdf(ReportPdfData d) async {
     author: 'Expenso V2 by NovaCore Techs',
     creator: 'Expenso V2',
   );
-  final df = DateFormat.yMMMd();
+  final df = AppDates.date();
   String m(int v) => pdfMoney(v, d.currency);
 
   pw.Widget heading(String t) => pw.Padding(
@@ -139,7 +139,7 @@ Future<Uint8List> buildReportPdf(ReportPdfData d) async {
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
           pw.Text(
-            'Generated ${DateFormat.yMMMd().add_jm().format(d.generatedAt)} on this device',
+            'Generated ${AppDates.date().add_jm().format(d.generatedAt)} on this device',
             style: const pw.TextStyle(fontSize: 8, color: _muted),
           ),
           pw.Text(

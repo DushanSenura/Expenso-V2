@@ -1,3 +1,4 @@
+import 'package:expenso_v2/core/security/pin_hasher.dart';
 import 'package:expenso_v2/app/theme/app_theme.dart';
 import 'package:expenso_v2/app/router/route_names.dart';
 import 'package:expenso_v2/core/security/secret_store.dart';
@@ -35,6 +36,7 @@ void main() {
         overrides: [
           sharedPreferencesProvider.overrideWithValue(sp),
           secretStoreProvider.overrideWithValue(MemorySecretStore()),
+          pinHasherProvider.overrideWithValue(const PinHasher(iterations: 10)),
         ],
         child: MaterialApp.router(
           theme: AppTheme.light(),

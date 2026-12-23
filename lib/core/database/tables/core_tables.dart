@@ -55,6 +55,23 @@ class Categories extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Merchant / payee directory. Transactions keep their own `merchant` text,
+/// which is the link (matched case-insensitively), so deleting or archiving a
+/// directory entry can never change or orphan a historical transaction.
+class Merchants extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+
+  /// Suggested category when this merchant is picked on a new transaction.
+  TextColumn get defaultCategoryId =>
+      text().nullable().references(Categories, #id)();
+  BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 class Transactions extends Table {
   TextColumn get id => text()();
 

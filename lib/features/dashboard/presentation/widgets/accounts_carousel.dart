@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../design_system/components/error_state.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../design_system/clay/clay_card.dart';
@@ -43,11 +44,9 @@ class AccountsCarousel extends ConsumerWidget {
               MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.8),
           child: async.when(
             loading: () => const LoadingSkeleton(height: 110),
-            error: (_, _) => Center(
-              child: TextButton(
-                onPressed: () => ref.invalidate(accountsProvider),
-                child: const Text('Could not load accounts. Retry'),
-              ),
+            error: (_, _) => ErrorState(
+              what: 'accounts',
+              onRetry: () => ref.invalidate(accountsProvider),
             ),
             data: (list) {
               if (list.isEmpty) {

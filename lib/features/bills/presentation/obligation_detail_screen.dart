@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/app_dates.dart';
 import '../../../design_system/glass/glass_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_tokens.dart';
@@ -123,7 +123,7 @@ class ObligationDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final hidden = ref.watch(hideBalancesProvider);
     final t = Theme.of(context).textTheme;
-    final df = DateFormat.yMMMEd();
+    final df = AppDates.weekdayDate();
     final now = DateTime.now();
 
     final Bill? bill = _isBill ? ref.watch(billProvider(id)).value : null;
@@ -216,7 +216,7 @@ class ObligationDetailScreen extends ConsumerWidget {
                   ),
                 if (sub != null && !sub.isActive)
                   Text(
-                    'Cancelled${sub.cancelledAt == null ? '' : ' on ${DateFormat.yMMMd().format(sub.cancelledAt!)}'}',
+                    'Cancelled${sub.cancelledAt == null ? '' : ' on ${AppDates.date().format(sub.cancelledAt!)}'}',
                     style: t.bodySmall,
                   ),
                 if (due != null)
@@ -271,7 +271,7 @@ class ObligationDetailScreen extends ConsumerWidget {
               leading: const Icon(Icons.receipt_long_outlined),
               title: Text(fmt(payments[i].amountMinor)),
               subtitle: Text(
-                'Due ${DateFormat.yMMMd().format(payments[i].dueDate)} · paid ${DateFormat.yMMMd().format(payments[i].paidAt)}'
+                'Due ${AppDates.date().format(payments[i].dueDate)} · paid ${AppDates.date().format(payments[i].paidAt)}'
                 '${i + 1 < payments.length && payments[i].amountMinor != payments[i + 1].amountMinor ? ' · price changed' : ''}',
               ),
               onTap: payments[i].transactionId == null

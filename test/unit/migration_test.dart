@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:expenso_v2/core/database/app_database.dart';
 import 'package:expenso_v2/features/accounts/data/account_repository.dart';
@@ -33,12 +34,21 @@ void main() {
       r['name'] as String,
   ];
 
-  for (final from in [1, 2, 3, 4, 5]) {
+  for (final from in [1, 2, 3, 4, 5, 6, 7, 8]) {
     test(
       'upgrades a version $from database to the current schema and keeps its data',
       () async {
         final raw = await currentDb();
         // Undo everything added after [from].
+        if (from < 9 && from >= 2) {
+          raw.execute('DROP INDEX IF EXISTS idx_audit_created');
+          raw.execute('DROP INDEX IF EXISTS idx_audit_entity');
+        }
+        if (from < 8 && from >= 2) {
+          raw.execute('ALTER TABLE tags DROP COLUMN color_value');
+          raw.execute('ALTER TABLE tags DROP COLUMN is_archived');
+        }
+        if (from < 7) raw.execute('DROP TABLE merchants');
         if (from < 6) raw.execute('DROP TABLE transaction_templates');
         if (from < 5) {
           raw.execute('DROP TABLE app_notifications');
@@ -78,11 +88,13 @@ void main() {
           }
         }
         raw.execute('PRAGMA user_version = $from');
-        expect(
-          tables(raw),
-          isNot(contains('transaction_templates')),
-          reason: 'precondition',
-        );
+        if (from < 7) {
+          expect(
+            tables(raw),
+            isNot(contains('merchants')),
+            reason: 'precondition',
+          );
+        }
 
         final db = AppDatabase.forTesting(
           NativeDatabase.opened(raw, closeUnderlyingOnClose: false),
@@ -105,6 +117,7 @@ void main() {
           'app_notifications',
           'transaction_templates',
           'recurring_rules',
+          'merchants',
         ]) {
           expect(now, contains(t), reason: 'v$from should gain $t');
         }
@@ -118,7 +131,107 @@ void main() {
           db.schemaVersion,
         );
         expect(raw.select('PRAGMA foreign_key_check'), isEmpty);
+        final idx = [
+          for (final r in raw.select(
+            "SELECT name FROM sqlite_master WHERE type='index'",
+          ))
+            r['name'] as String,
+        ];
+        expect(idx, containsAll(['idx_audit_created', 'idx_audit_entity']));
       },
     );
   }
+
+  test('v6 to v7 builds the merchant directory from existing history', () async {
+    final raw = await currentDb();
+    final db0 = AppDatabase.forTesting(
+      NativeDatabase.opened(raw, closeUnderlyingOnClose: false),
+    );
+    final acct = (await db0.select(db0.accounts).get()).single.id;
+    for (final m in ['Keells', 'keells', 'Keells', 'Uber', null, '  ']) {
+      await db0
+          .into(db0.transactions)
+          .insert(
+            TransactionsCompanion.insert(
+              id: 'tx${DateTime.now().microsecondsSinceEpoch}${m ?? 'n'}',
+              type: 'expense',
+              amountMinor: 100,
+              currencyCode: 'LKR',
+              accountId: acct,
+              merchant: Value(m),
+              occurredAt: DateTime(2026, 3, 1),
+              createdAt: DateTime(2026, 3, 1),
+              updatedAt: DateTime(2026, 3, 1),
+            ),
+          );
+    }
+    await db0.close();
+    raw.execute('DROP TABLE merchants');
+    raw.execute('ALTER TABLE tags DROP COLUMN color_value');
+    raw.execute('ALTER TABLE tags DROP COLUMN is_archived');
+    raw.execute('PRAGMA user_version = 6');
+
+    final db = AppDatabase.forTesting(
+      NativeDatabase.opened(raw, closeUnderlyingOnClose: false),
+    );
+    addTearDown(db.close);
+    final names =
+        (await db.select(db.merchants).get()).map((m) => m.name).toList()
+          ..sort();
+    expect(names, ['Keells', 'Uber']); // most frequent spelling, no duplicates
+    expect((await db.select(db.transactions).get()).length, 6); // untouched
+    expect(raw.select('PRAGMA foreign_key_check'), isEmpty);
+    // The case-insensitive unique index is in place.
+    expect(
+      () => raw.execute(
+        "INSERT INTO merchants (id, name, is_archived, created_at) VALUES ('x', 'UBER', 0, 0)",
+      ),
+      throwsA(anything),
+    );
+  });
+
+  test('v7 to v8 keeps existing tags and their transaction links', () async {
+    final raw = await currentDb();
+    final db0 = AppDatabase.forTesting(
+      NativeDatabase.opened(raw, closeUnderlyingOnClose: false),
+    );
+    final acct = (await db0.select(db0.accounts).get()).single.id;
+    await db0
+        .into(db0.transactions)
+        .insert(
+          TransactionsCompanion.insert(
+            id: 'tx1',
+            type: 'expense',
+            amountMinor: 100,
+            currencyCode: 'LKR',
+            accountId: acct,
+            occurredAt: DateTime(2026, 3, 1),
+            createdAt: DateTime(2026, 3, 1),
+            updatedAt: DateTime(2026, 3, 1),
+          ),
+        );
+    await db0
+        .into(db0.tags)
+        .insert(TagsCompanion.insert(id: 'g1', name: 'food'));
+    await db0
+        .into(db0.transactionTags)
+        .insert(
+          TransactionTagsCompanion.insert(transactionId: 'tx1', tagId: 'g1'),
+        );
+    await db0.close();
+    raw.execute('ALTER TABLE tags DROP COLUMN color_value');
+    raw.execute('ALTER TABLE tags DROP COLUMN is_archived');
+    raw.execute('PRAGMA user_version = 7');
+
+    final db = AppDatabase.forTesting(
+      NativeDatabase.opened(raw, closeUnderlyingOnClose: false),
+    );
+    addTearDown(db.close);
+    final tag = (await db.select(db.tags).get()).single;
+    expect(tag.name, 'food');
+    expect(tag.isArchived, isFalse);
+    expect(tag.colorValue, isNull);
+    expect((await db.select(db.transactionTags).get()).single.tagId, 'g1');
+    expect(raw.select('PRAGMA foreign_key_check'), isEmpty);
+  });
 }

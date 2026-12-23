@@ -60,23 +60,42 @@ class CategoryRepository {
     required int color,
     required String iconKey,
   }) async {
-    if (name.trim().isEmpty) {
-      throw const FinanceException('Enter a category name.');
-    }
-    await (_db.update(_db.categories)..where((c) => c.id.equals(id))).write(
-      CategoriesCompanion(
-        name: Value(name.trim()),
-        colorValue: Value(color),
-        iconKey: Value(iconKey),
-      ),
-    );
+    final n = name.trim();
+    if (n.isEmpty) throw const FinanceException('Enter a category name.');
+    await _db.transaction(() async {
+      final current = await (_db.select(
+        _db.categories,
+      )..where((c) => c.id.equals(id))).getSingle();
+      final dup =
+          await (_db.select(_db.categories)..where(
+                (c) =>
+                    c.name.lower().equals(n.toLowerCase()) &
+                    c.kind.equals(current.kind) &
+                    c.id.equals(id).not(),
+              ))
+              .get();
+      if (dup.isNotEmpty) {
+        throw const FinanceException('That category already exists.');
+      }
+      await (_db.update(_db.categories)..where((c) => c.id.equals(id))).write(
+        CategoriesCompanion(
+          name: Value(n),
+          colorValue: Value(color),
+          iconKey: Value(iconKey),
+        ),
+      );
+      await _db.audit('category', id, 'update');
+    });
   }
 
   /// Archive instead of delete so historical transactions keep their category.
   Future<void> setArchived(String id, bool archived) =>
-      (_db.update(_db.categories)..where((c) => c.id.equals(id))).write(
-        CategoriesCompanion(isArchived: Value(archived)),
-      );
+      _db.transaction(() async {
+        await (_db.update(_db.categories)..where((c) => c.id.equals(id))).write(
+          CategoriesCompanion(isArchived: Value(archived)),
+        );
+        await _db.audit('category', id, archived ? 'archive' : 'unarchive');
+      });
 }
 
 final categoryRepositoryProvider = Provider(

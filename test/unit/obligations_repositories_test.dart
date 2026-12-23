@@ -83,6 +83,32 @@ void main() {
       ); // anchor restored
     });
 
+    test(
+      'deleting the payment transaction un-pays the bill; undo restores',
+      () async {
+        final id = await bills.create(
+          name: 'Water',
+          amountMinor: 20000,
+          currencyCode: 'LKR',
+          dueDate: DateTime(2026, 5, 1),
+          accountId: acct,
+          categoryId: billsCat,
+        );
+        await bills.markPaid(id);
+        expect(await balance(), 980000);
+        final txId = (await db.select(db.transactions).get()).single.id;
+
+        final snap = await txs.delete(txId);
+        expect(await balance(), 1000000);
+        expect(await db.select(db.obligationPayments).get(), isEmpty);
+
+        await txs.restore(snap);
+        expect(await balance(), 980000);
+        final pay = await db.select(db.obligationPayments).get();
+        expect(pay.single.transactionId, txId);
+      },
+    );
+
     test('same due date can never be recorded twice', () async {
       final id = await bills.create(
         name: 'Rent',
@@ -243,6 +269,15 @@ void main() {
       autoPost: auto,
     );
 
+    test('an item due today is never dated in the future', () async {
+      final today = DateTime.now();
+      await rule(start: DateTime(today.year, today.month, today.day));
+      final posted = await db.select(db.transactions).get();
+      final salary = posted.where((t) => t.description == 'Salary').toList();
+      expect(salary.length, 1);
+      expect(salary.single.occurredAt.isAfter(DateTime.now()), isFalse);
+    });
+
     test('catches up missed months once and is idempotent', () async {
       await recurring.reconcile(now: DateTime(2026, 1, 1)); // nothing yet
       final id = await rule(start: DateTime(2026, 1, 25));
@@ -267,6 +302,23 @@ void main() {
         db.recurringRules,
       )..where((x) => x.id.equals(id))).getSingle();
       expect(r.nextDue.isAfter(DateTime(2026, 4, 1)), isTrue);
+    });
+
+    test('deleting an auto-posted transaction returns it to pending; undo '
+        're-links it', () async {
+      await rule(start: DateTime(2026, 1, 25), end: DateTime(2026, 1, 25));
+      final txId = (await db.select(db.transactions).get()).single.id;
+      final snap = await txs.delete(txId);
+      var occ = (await db.select(db.recurringOccurrences).get()).single;
+      expect(occ.status, 'pending');
+      expect(occ.transactionId, isNull);
+      await recurring.reconcile(); // must not silently re-post
+      expect(await db.select(db.transactions).get(), isEmpty);
+
+      await txs.restore(snap);
+      occ = (await db.select(db.recurringOccurrences).get()).single;
+      expect(occ.status, 'posted');
+      expect(occ.transactionId, txId);
     });
 
     test('restarting the schedule never re-posts handled dates', () async {

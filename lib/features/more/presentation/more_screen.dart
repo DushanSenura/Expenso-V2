@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/utils/app_dates.dart';
+import '../../settings/application/date_style_controller.dart';
 import '../../../app/router/route_names.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_tokens.dart';
@@ -28,7 +30,10 @@ const _links = [
   _Link('Fixed deposits', Icons.savings_outlined, '/fixed-deposits'),
   _Link('Money calendar', Icons.calendar_month_outlined, '/calendar'),
   _Link('Categories', Icons.category_outlined, '/categories'),
+  _Link('Merchants', Icons.storefront_outlined, '/merchants'),
+  _Link('Tags', Icons.sell_outlined, '/tags'),
   _Link('Notifications', Icons.notifications_none, '/notifications'),
+  _Link('Activity history', Icons.history, '/activity'),
   _Link('Export (PDF / CSV)', Icons.ios_share_outlined, '/export'),
   _Link('Backup & restore', Icons.backup_outlined, '/backup'),
   _Link('Finance settings', Icons.tune, '/settings/finance'),
@@ -130,6 +135,8 @@ class MoreScreen extends ConsumerWidget {
                       .read(accessibilityProvider.notifier)
                       .setReduceTransparency,
                 ),
+                const SizedBox(height: AppSpacing.sm),
+                const _DateStyleTile(),
               ],
             ),
           ),
@@ -174,6 +181,37 @@ class MoreScreen extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Choose how dates are written everywhere in the app.
+class _DateStyleTile extends ConsumerWidget {
+  const _DateStyleTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final style = ref.watch(dateStyleProvider);
+    final example = DateTime(2026, 12, 23);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Date format'),
+        Text(
+          'Example: ${AppDates.date().format(example)}',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        // Full width, so large text and long labels never overflow.
+        DropdownButton<DateStyle>(
+          isExpanded: true,
+          value: style,
+          onChanged: (v) => ref.read(dateStyleProvider.notifier).set(v!),
+          items: [
+            for (final s in DateStyle.values)
+              DropdownMenuItem(value: s, child: Text(s.label)),
+          ],
+        ),
+      ],
     );
   }
 }

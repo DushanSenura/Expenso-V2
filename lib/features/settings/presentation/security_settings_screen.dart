@@ -6,6 +6,7 @@ import '../../../app/router/route_names.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../authentication/application/session_controller.dart';
 import '../application/privacy_controller.dart';
+import '../application/screen_protection.dart';
 
 const _intervals = {
   0: 'Immediately',
@@ -32,6 +33,16 @@ class SecuritySettingsScreen extends ConsumerWidget {
             value: ref.watch(hideBalancesProvider),
             onChanged: (v) => ref.read(hideBalancesProvider.notifier).set(v),
           ),
+          if (ref.watch(screenProtectionGatewayProvider).supported)
+            SwitchListTile(
+              title: const Text('Hide in screenshots and app switcher'),
+              subtitle: const Text(
+                'Blocks screenshots, screen recording and the recent-apps preview',
+              ),
+              value: ref.watch(screenProtectionProvider),
+              onChanged: (v) =>
+                  ref.read(screenProtectionProvider.notifier).set(v),
+            ),
           SwitchListTile(
             title: const Text('App lock'),
             subtitle: const Text('Require a PIN to open Expenso'),

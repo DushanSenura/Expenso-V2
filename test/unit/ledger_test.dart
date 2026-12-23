@@ -186,6 +186,84 @@ void main() {
     expect(await balance(a), 8000);
   });
 
+  test(
+    'edit, delete and undo of a transfer keep every balance exact',
+    () async {
+      final a = await acct('A', opening: 10000);
+      final b = await acct('B', opening: 500);
+      final c = await acct('C');
+      final id = await txs.add(input('transfer', 3000, a, to: b));
+      expect([await balance(a), await balance(b)], [7000, 3500]);
+
+      // Re-point the transfer at another account and amount.
+      await txs.update(id, input('transfer', 1200, a, to: c));
+      expect(
+        [await balance(a), await balance(b), await balance(c)],
+        [8800, 500, 1200],
+      );
+
+      final snap = await txs.delete(id);
+      expect(
+        [await balance(a), await balance(b), await balance(c)],
+        [10000, 500, 0],
+      );
+      await txs.restore(snap);
+      expect(
+        [await balance(a), await balance(b), await balance(c)],
+        [8800, 500, 1200],
+      );
+    },
+  );
+
+  test('cross-currency transfer edit and delete are exact', () async {
+    final lkr = await acct('LKR', opening: 100000);
+    final usd = await acct('USD', c: Currency.usd);
+    final id = await txs.add(
+      input('transfer', 30000, lkr, to: usd, toAmount: 100),
+    );
+    expect([await balance(lkr), await balance(usd)], [70000, 100]);
+    await txs.update(id, input('transfer', 60000, lkr, to: usd, toAmount: 190));
+    expect([await balance(lkr), await balance(usd)], [40000, 190]);
+    await txs.delete(id);
+    expect([await balance(lkr), await balance(usd)], [100000, 0]);
+  });
+
+  test('a rejected edit leaves the original transaction untouched', () async {
+    final a = await acct('A', opening: 10000);
+    final id = await txs.add(input('expense', 1000, a, tags: ['keep']));
+    await expectLater(
+      txs.update(id, input('expense', 0, a)), // invalid amount
+      throwsA(isA<FinanceException>()),
+    );
+    final d = await txs.getDetail(id);
+    expect(d.tx.amountMinor, 1000);
+    expect(d.tagNames, ['keep']);
+    expect(await balance(a), 9000);
+  });
+
+  test('an edit that splits an expense preserves the total effect', () async {
+    final a = await acct('A', opening: 10000);
+    final id = await txs.add(input('expense', 900, a));
+    await txs.update(
+      id,
+      input(
+        'expense',
+        900,
+        a,
+        splits: [SplitInput(expenseCat2, 400), SplitInput(expenseCat, 500)],
+      ),
+    );
+    expect(await balance(a), 9100);
+    expect((await txs.getDetail(id)).splits.length, 2);
+    await txs.update(id, input('expense', 900, a)); // back to a single line
+    expect((await txs.getDetail(id)).splits, isEmpty);
+    expect(await balance(a), 9100);
+  });
+
+  test('deleting a missing transaction reports a clear error', () async {
+    expect(() => txs.delete('nope'), throwsA(isA<FinanceException>()));
+  });
+
   test('filters', () async {
     final a = await acct('A', opening: 100000);
     final b = await acct('B');

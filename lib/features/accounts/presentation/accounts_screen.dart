@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../design_system/components/error_state.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../design_system/clay/clay_card.dart';
@@ -41,11 +42,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
       ),
       body: async.when(
         loading: () => const Center(child: BrandLoader()),
-        error: (_, _) => Center(
-          child: TextButton(
-            onPressed: () => ref.invalidate(allAccountsProvider),
-            child: const Text('Could not load accounts. Retry'),
-          ),
+        error: (_, _) => ErrorState(
+          what: 'accounts',
+          onRetry: () => ref.invalidate(allAccountsProvider),
         ),
         data: (all) {
           final list = all

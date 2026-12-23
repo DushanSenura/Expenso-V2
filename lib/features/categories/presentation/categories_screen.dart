@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../design_system/components/error_state.dart';
 import '../../../design_system/glass/glass_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -58,8 +59,10 @@ class CategoriesScreen extends ConsumerWidget {
           ),
           body: all.when(
             loading: () => const Center(child: BrandLoader()),
-            error: (_, _) =>
-                const Center(child: Text('Could not load categories.')),
+            error: (_, _) => ErrorState(
+              what: 'categories',
+              onRetry: () => ref.invalidate(allCategoriesProvider),
+            ),
             data: (list) => TabBarView(
               children: [
                 for (final kind in const ['expense', 'income'])

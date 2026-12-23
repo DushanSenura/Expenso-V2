@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../../design_system/components/error_state.dart';
+import '../../../core/utils/app_dates.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/money/money.dart';
 import '../../../design_system/clay/clay_card.dart';
@@ -34,11 +35,9 @@ class SubscriptionsScreen extends ConsumerWidget {
       ),
       body: async.when(
         loading: () => const Center(child: BrandLoader()),
-        error: (_, _) => Center(
-          child: TextButton(
-            onPressed: () => ref.invalidate(subscriptionsProvider),
-            child: const Text('Could not load subscriptions. Retry'),
-          ),
+        error: (_, _) => ErrorState(
+          what: 'subscriptions',
+          onRetry: () => ref.invalidate(subscriptionsProvider),
         ),
         data: (list) {
           if (list.isEmpty) {
@@ -99,7 +98,7 @@ class SubscriptionsScreen extends ConsumerWidget {
                       Text('Renewing in the next 30 days', style: t.bodySmall),
                       for (final x in s.upcoming.take(4))
                         Text(
-                          '${x.name} · ${DateFormat.MMMd().format(x.nextRenewal)}',
+                          '${x.name} · ${AppDates.monthDay().format(x.nextRenewal)}',
                         ),
                     ],
                   ],
@@ -125,7 +124,7 @@ class SubscriptionsScreen extends ConsumerWidget {
                                 Text(x.name, style: t.titleMedium),
                                 Text(
                                   x.isActive
-                                      ? '${Frequency.parse(x.cycle).label} · renews ${DateFormat.MMMd().format(x.nextRenewal)}'
+                                      ? '${Frequency.parse(x.cycle).label} · renews ${AppDates.monthDay().format(x.nextRenewal)}'
                                       : 'Cancelled',
                                   style: t.bodySmall,
                                 ),

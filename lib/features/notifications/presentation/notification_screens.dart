@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../../design_system/components/error_state.dart';
+import '../../../core/utils/app_dates.dart';
+import '../../../core/database/app_database.dart';
 import 'package:intl/intl.dart';
 
 import '../../../app/theme/app_colors.dart';
@@ -56,7 +60,10 @@ class NotificationBell extends ConsumerWidget {
 }
 
 class NotificationCenterScreen extends ConsumerStatefulWidget {
-  const NotificationCenterScreen({super.key});
+  const NotificationCenterScreen({super.key, this.itemMissing = false});
+
+  /// Set when a tapped notification pointed at something that was deleted.
+  final bool itemMissing;
   @override
   ConsumerState<NotificationCenterScreen> createState() => _CenterState();
 }
@@ -77,7 +84,7 @@ class _CenterState extends ConsumerState<NotificationCenterScreen> {
   Widget build(BuildContext context) {
     final async = ref.watch(appNotificationsProvider);
     final svc = ref.read(notificationServiceProvider);
-    final df = DateFormat.MMMd().add_jm();
+    final df = AppDates.monthDay().add_jm();
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
@@ -94,66 +101,88 @@ class _CenterState extends ConsumerState<NotificationCenterScreen> {
           ),
         ],
       ),
-      body: async.when(
-        loading: () => const Center(child: BrandLoader()),
-        error: (_, _) => Center(
-          child: TextButton(
-            onPressed: () => ref.invalidate(appNotificationsProvider),
-            child: const Text('Could not load notifications. Retry'),
-          ),
-        ),
-        data: (list) {
-          if (list.isEmpty) {
-            return const EmptyState(
-              icon: Icons.notifications_none,
-              title: 'You are all caught up',
-              message:
-                  'Reminders for bills, budgets, renewals and your weekly review appear here.',
-            );
-          }
-          return RefreshIndicator(
-            onRefresh: () async {
-              await ref.read(notificationSyncProvider)();
-            },
-            child: ListView.separated(
-              padding: const EdgeInsets.only(bottom: 40),
-              itemCount: list.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, i) {
-                final n = list[i];
-                final unread = n.readAt == null;
-                return ListTile(
-                  leading: Icon(
-                    kindIcon(n.kind),
-                    color: unread ? AppColors.cyan : null,
-                  ),
-                  title: Text(
-                    n.title,
-                    style: TextStyle(
-                      fontWeight: unread ? FontWeight.w700 : FontWeight.w400,
-                    ),
-                  ),
-                  subtitle: Text('${n.body}\n${df.format(n.createdAt)}'),
-                  isThreeLine: true,
-                  trailing: unread
-                      ? const Icon(
-                          Icons.circle,
-                          size: 10,
-                          color: AppColors.cyan,
-                        )
-                      : null,
-                  onTap: () async {
-                    await svc.markRead(n.id);
-                    if (n.route != null && context.mounted) {
-                      context.push(n.route!);
-                    }
-                  },
-                );
-              },
+      body: Column(
+        children: [
+          if (widget.itemMissing)
+            const ListTile(
+              leading: Icon(Icons.info_outline),
+              title: Text('That item no longer exists'),
+              subtitle: Text('It was deleted after this reminder was sent.'),
             ),
-          );
-        },
+          Expanded(child: _list(async, svc, df)),
+        ],
       ),
+    );
+  }
+
+  Widget _list(
+    AsyncValue<List<AppNotification>> async,
+    NotificationService svc,
+    DateFormat df,
+  ) {
+    return async.when(
+      loading: () => const Center(child: BrandLoader()),
+      error: (_, _) => ErrorState(
+        what: 'notifications',
+        onRetry: () => ref.invalidate(appNotificationsProvider),
+      ),
+      data: (list) {
+        if (list.isEmpty) {
+          return const EmptyState(
+            icon: Icons.notifications_none,
+            title: 'You are all caught up',
+            message:
+                'Reminders for bills, budgets, renewals and your weekly review appear here.',
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: () async {
+            await ref.read(notificationSyncProvider)();
+          },
+          child: ListView.separated(
+            padding: const EdgeInsets.only(bottom: 40),
+            itemCount: list.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (context, i) {
+              final n = list[i];
+              final unread = n.readAt == null;
+              return ListTile(
+                leading: Icon(
+                  kindIcon(n.kind),
+                  color: unread ? AppColors.cyan : null,
+                ),
+                title: Text(
+                  n.title,
+                  style: TextStyle(
+                    fontWeight: unread ? FontWeight.w700 : FontWeight.w400,
+                  ),
+                ),
+                subtitle: Text('${n.body}\n${df.format(n.createdAt)}'),
+                isThreeLine: true,
+                trailing: unread
+                    ? const Icon(Icons.circle, size: 10, color: AppColors.cyan)
+                    : null,
+                onTap: () async {
+                  await svc.markRead(n.id);
+                  final route = n.route;
+                  if (route == null) return;
+                  final r = await svc.resolve(route);
+                  if (!context.mounted) return;
+                  if (r.missing) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('That item no longer exists.'),
+                      ),
+                    );
+                  } else {
+                    context.push(r.route);
+                  }
+                },
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }
@@ -222,6 +251,20 @@ class NotificationSettingsScreen extends ConsumerWidget {
                     await resync();
                   },
           ),
+          if (s.systemEnabled && gateway.available)
+            FutureBuilder<bool>(
+              future: gateway.permissionGranted(),
+              builder: (context, snap) => snap.data == false
+                  ? const ListTile(
+                      leading: Icon(Icons.warning_amber_rounded),
+                      title: Text('Notifications are blocked'),
+                      subtitle: Text(
+                        'Allow notifications for Expenso in your device '
+                        'settings. Reminders still appear inside the app.',
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
           const Divider(),
           Text('What to remind me about', style: t.titleMedium),
           for (final k in NotifKind.all)

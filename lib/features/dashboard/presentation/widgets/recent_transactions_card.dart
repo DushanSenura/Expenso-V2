@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../../../design_system/components/error_state.dart';
+import '../../../../core/utils/app_dates.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/database/app_database.dart';
@@ -56,9 +57,10 @@ class RecentTransactionsCard extends ConsumerWidget {
           ),
           async.when(
             loading: () => const LoadingSkeleton(height: 120),
-            error: (_, _) => TextButton(
-              onPressed: () => ref.invalidate(recentTransactionsProvider),
-              child: const Text('Could not load transactions. Retry'),
+            error: (_, _) => ErrorState(
+              compact: true,
+              what: 'transactions',
+              onRetry: () => ref.invalidate(recentTransactionsProvider),
             ),
             data: (list) {
               if (list.isEmpty) {
@@ -85,7 +87,7 @@ class RecentTransactionsCard extends ConsumerWidget {
                         tx.type == 'expense' && tx.categoryId == null,
                       ),
                       subtitle:
-                          '${accts[tx.accountId]?.name ?? 'Account'} · ${DateFormat.MMMd().add_jm().format(tx.occurredAt)}',
+                          '${accts[tx.accountId]?.name ?? 'Account'} · ${AppDates.monthDay().add_jm().format(tx.occurredAt)}',
                       onTap: () => context.push('/transactions/${tx.id}'),
                     ),
                 ],

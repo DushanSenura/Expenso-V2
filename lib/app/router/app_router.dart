@@ -8,7 +8,12 @@ import '../../features/settings/presentation/finance_settings_screen.dart';
 import '../../features/shell/presentation/animated_branch_container.dart';
 import '../../features/backup/presentation/backup_screen.dart';
 import '../../features/export/presentation/export_screen.dart';
+import '../../features/audit/presentation/audit_history_screen.dart';
+import '../../features/merchants/presentation/merchant_detail_screen.dart';
+import '../../features/merchants/presentation/merchants_screen.dart';
 import '../../features/notifications/presentation/notification_screens.dart';
+import '../../features/tags/presentation/tag_detail_screen.dart';
+import '../../features/tags/presentation/tags_screen.dart';
 import '../../features/financial_insights/presentation/insight_screens.dart';
 import '../../features/reports/presentation/reports_screen.dart';
 import '../../features/bills/data/payment_recorder.dart';
@@ -121,13 +126,37 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(path: '/categories', builder: (_, _) => const CategoriesScreen()),
+      GoRoute(path: '/activity', builder: (_, _) => const AuditHistoryScreen()),
+      GoRoute(
+        path: '/tags',
+        builder: (_, _) => const TagsScreen(),
+        routes: [
+          GoRoute(
+            path: ':id',
+            builder: (_, s) => TagDetailScreen(id: s.pathParameters['id']!),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/merchants',
+        builder: (_, _) => const MerchantsScreen(),
+        routes: [
+          GoRoute(
+            path: ':id',
+            builder: (_, s) =>
+                MerchantDetailScreen(id: s.pathParameters['id']!),
+          ),
+        ],
+      ),
       GoRoute(
         path: '/calendar',
         builder: (_, _) => const MoneyCalendarScreen(),
       ),
       GoRoute(
         path: '/notifications',
-        builder: (_, _) => const NotificationCenterScreen(),
+        builder: (_, s) => NotificationCenterScreen(
+          itemMissing: s.uri.queryParameters['missing'] == '1',
+        ),
       ),
       GoRoute(
         path: '/settings/notifications',

@@ -311,9 +311,18 @@ class RecurringService {
       categoryId: r.categoryId,
       merchant: r.merchant ?? r.name,
       description: r.name,
-      occurredAt: DateTime(due.year, due.month, due.day, 12),
+      occurredAt: _postedAt(due),
     ),
   );
+
+  /// Occurrences are stamped at noon of their due day, but never in the
+  /// future: an item due today and posted this morning is dated now, so net
+  /// worth and balances agree about what has already happened.
+  static DateTime _postedAt(DateTime due) {
+    final noon = DateTime(due.year, due.month, due.day, 12);
+    final now = DateTime.now();
+    return noon.isAfter(now) ? now : noon;
+  }
 
   /// Posts a pending occurrence after the user confirms it.
   Future<void> confirm(String occurrenceId) async {

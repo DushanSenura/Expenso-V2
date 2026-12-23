@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../../core/utils/app_dates.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/money/money.dart';
@@ -29,7 +29,7 @@ class RecurringDetailScreen extends ConsumerWidget {
     }
     final t = Theme.of(context).textTheme;
     final cur = Currency.byCode(r.currencyCode);
-    final df = DateFormat.yMMMd();
+    final df = AppDates.date();
     final svc = ref.read(recurringServiceProvider);
     return Scaffold(
       appBar: AppBar(

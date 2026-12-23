@@ -124,8 +124,21 @@ class TransactionInput {
 }
 
 class TransactionDetail {
-  const TransactionDetail(this.tx, this.splits, this.tagIds, this.tagNames);
+  const TransactionDetail(
+    this.tx,
+    this.splits,
+    this.tagIds,
+    this.tagNames, {
+    this.payments = const [],
+    this.occurrences = const [],
+  });
   final Transaction tx;
+
+  /// Bill/subscription payment records that point at this transaction.
+  final List<ObligationPayment> payments;
+
+  /// Recurring occurrences that were posted as this transaction.
+  final List<RecurringOccurrence> occurrences;
   final List<TransactionSplit> splits;
   final List<String> tagIds;
   final List<String> tagNames;
@@ -138,6 +151,8 @@ class TransactionFilter {
     this.accountIds = const {},
     this.categoryIds = const {},
     this.tagIds = const {},
+    this.tagMatchAll = false,
+    this.merchants = const {},
     this.from,
     this.to,
     this.minMinor,
@@ -149,6 +164,13 @@ class TransactionFilter {
   final Set<String> accountIds;
   final Set<String> categoryIds;
   final Set<String> tagIds;
+
+  /// With several tags: true = the transaction must carry all of them,
+  /// false = any one of them.
+  final bool tagMatchAll;
+
+  /// Merchant names (matched case-insensitively).
+  final Set<String> merchants;
   final DateTime? from;
 
   /// Inclusive upper bound (end of the selected day).
@@ -162,6 +184,7 @@ class TransactionFilter {
       accountIds.isEmpty &&
       categoryIds.isEmpty &&
       tagIds.isEmpty &&
+      merchants.isEmpty &&
       from == null &&
       to == null &&
       minMinor == null &&
@@ -173,6 +196,8 @@ class TransactionFilter {
     Set<String>? accountIds,
     Set<String>? categoryIds,
     Set<String>? tagIds,
+    bool? tagMatchAll,
+    Set<String>? merchants,
     DateTime? from,
     DateTime? to,
     int? minMinor,
@@ -185,6 +210,8 @@ class TransactionFilter {
     accountIds: accountIds ?? this.accountIds,
     categoryIds: categoryIds ?? this.categoryIds,
     tagIds: tagIds ?? this.tagIds,
+    tagMatchAll: tagMatchAll ?? this.tagMatchAll,
+    merchants: merchants ?? this.merchants,
     from: clearDates ? null : (from ?? this.from),
     to: clearDates ? null : (to ?? this.to),
     minMinor: clearAmounts ? null : (minMinor ?? this.minMinor),

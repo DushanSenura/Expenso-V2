@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,7 +13,16 @@ import '../../profile/data/profile_repository.dart';
 import '../../savings_goals/data/goal_repository.dart';
 import '../application/notification_settings.dart';
 import '../domain/notification_planner.dart';
+import '../domain/notification_payload.dart';
 import 'notification_gateway.dart';
+
+/// Where a tapped notification leads. [missing] means the thing it was about
+/// no longer exists, so the notification centre is opened instead.
+class ResolvedRoute {
+  const ResolvedRoute(this.route, {this.missing = false});
+  final String route;
+  final bool missing;
+}
 
 class SyncResult {
   const SyncResult({required this.created, required this.scheduled});
@@ -149,7 +160,7 @@ class NotificationService {
           id: notificationIdFor(n.dedupeKey),
           title: n.title,
           body: n.body,
-          payload: n.route,
+          payload: _payload(n),
         );
       }
     }
@@ -164,19 +175,65 @@ class NotificationService {
               .map((n) => (n, applyQuietHours(n.fireAt, prefs)))
               .toList()
             ..sort((a, b) => a.$2.compareTo(b.$2));
+      final used = <int>{};
       for (final (n, at) in future.take(maxScheduled)) {
+        final id = uniqueNotificationId(n.dedupeKey, used);
         await _gateway.schedule(
-          id: notificationIdFor(n.dedupeKey),
+          id: id,
           title: n.title,
           body: n.body,
           at: at,
-          payload: n.route,
+          payload: _payload(n),
         );
         scheduled++;
       }
     }
     return SyncResult(created: created, scheduled: scheduled);
   }
+
+  static String? _payload(PlannedNotification n) => n.route == null
+      ? null
+      : NotificationPayload(route: n.route!, key: n.dedupeKey).encode();
+
+  // ------------------------------------------------- opening a notification
+
+  /// Decides where a tapped notification should go. A destination whose
+  /// record has been deleted (or a route the app does not know) falls back
+  /// to the notification centre, flagged as [ResolvedRoute.missing].
+  Future<ResolvedRoute> resolve(String route) async {
+    final t = NotificationTarget.parse(route);
+    if (t == null) return const ResolvedRoute('/notifications', missing: true);
+    final id = t.id;
+    if (id == null) return ResolvedRoute(route);
+    final found = switch (t.kind) {
+      TargetKind.bill => await (_db.select(
+        _db.bills,
+      )..where((x) => x.id.equals(id))).get(),
+      TargetKind.subscription => await (_db.select(
+        _db.subscriptions,
+      )..where((x) => x.id.equals(id))).get(),
+      TargetKind.fixedDeposit => await (_db.select(
+        _db.fixedDeposits,
+      )..where((x) => x.id.equals(id))).get(),
+      TargetKind.goal => await (_db.select(
+        _db.savingsGoals,
+      )..where((x) => x.id.equals(id))).get(),
+      TargetKind.budget => await (_db.select(
+        _db.budgetPlans,
+      )..where((x) => x.id.equals(id))).get(),
+      TargetKind.none => const <Object>[],
+    };
+    return found.isEmpty
+        ? const ResolvedRoute('/notifications', missing: true)
+        : ResolvedRoute(route);
+  }
+
+  /// Marks the in-app entry with this dedupe key as read (no-op if there is
+  /// none yet or it is already read).
+  Future<void> markReadByKey(String key) =>
+      (_db.update(_db.appNotifications)
+            ..where((n) => n.dedupeKey.equals(key) & n.readAt.isNull()))
+          .write(AppNotificationsCompanion(readAt: Value(DateTime.now())));
 
   // ------------------------------------------------------------ the centre
 
@@ -236,17 +293,68 @@ final unreadNotificationsProvider = StreamProvider<int>(
 final notificationSyncProvider = Provider<Future<SyncResult> Function()>((ref) {
   return () async {
     final s = ref.read(notificationSettingsProvider);
-    // Read the profile rather than a provider that may still be loading, so
-    // launch-time syncs use the right currency and week start.
-    final profile = await ref.read(profileProvider.future);
+    final gateway = ref.read(notificationGatewayProvider);
+    // The device zone may have changed since the last run.
+    await gateway.refreshTimeZone();
+    // The user can revoke the permission in system settings behind our back.
+    final allowed = s.systemEnabled && await gateway.permissionGranted();
+    // Read the profile straight from the repository: a provider nobody is
+    // listening to may never emit, which would stall a launch-time sync.
+    final profile = await ref
+        .read(profileRepositoryProvider)
+        .watchProfile()
+        .first;
     return ref
         .read(notificationServiceProvider)
         .sync(
           prefs: s.prefs,
-          systemEnabled: s.systemEnabled,
+          systemEnabled: allowed,
           currencyCode: profile?.currencyCode ?? 'LKR',
           weekStartDay: profile?.weekStartDay ?? DateTime.monday,
           thresholds: ref.read(budgetThresholdsProvider),
         );
   };
+});
+
+/// Keeps OS reminders in step with the data while the app is open: when bills,
+/// subscriptions, goals, budgets, recurring items or transactions change, the
+/// plan is rebuilt shortly afterwards, so a reminder for something just paid,
+/// edited or deleted is cancelled instead of firing later.
+final notificationAutoSyncDelayProvider = Provider<Duration>(
+  (_) => const Duration(seconds: 3),
+);
+
+final notificationAutoSyncProvider = Provider<void>((ref) {
+  final delay = ref.watch(notificationAutoSyncDelayProvider);
+  final db = ref.watch(appDatabaseProvider);
+  Timer? debounce;
+  final sub = db
+      .tableUpdates(
+        TableUpdateQuery.onAllTables([
+          db.bills,
+          db.subscriptions,
+          db.fixedDeposits,
+          db.savingsGoals,
+          db.goalContributions,
+          db.budgetPlans,
+          db.recurringRules,
+          db.recurringOccurrences,
+          db.transactions,
+        ]),
+      )
+      .listen((_) {
+        debounce?.cancel();
+        debounce = Timer(delay, () {
+          unawaited(
+            ref
+                .read(notificationSyncProvider)()
+                .then((_) {})
+                .catchError((Object _) {}),
+          );
+        });
+      });
+  ref.onDispose(() {
+    debounce?.cancel();
+    sub.cancel();
+  });
 });

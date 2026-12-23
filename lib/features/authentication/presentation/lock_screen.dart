@@ -9,6 +9,8 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router/route_names.dart';
 
 import '../../../app/theme/app_tokens.dart';
+import '../../../core/database/audit.dart';
+import '../../../core/database/database_provider.dart';
 import '../../../design_system/components/brand_loader.dart';
 import '../application/session_controller.dart';
 import '../domain/credential_service.dart';
@@ -78,6 +80,11 @@ class _LockScreenState extends ConsumerState<LockScreen> {
               'Incorrect PIN. ${r.attemptsLeft} attempt(s) before a temporary lock.',
         );
       case PinResult.lockedOut:
+        unawaited(
+          ref
+              .read(appDatabaseProvider)
+              .auditEvent('security', 'unlock_lockout'),
+        );
         _startCountdown(r.retryAfter ?? const Duration(seconds: 30));
     }
   }
@@ -96,7 +103,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     if (ok) {
       // Identity confirmed: drop the old PIN, open the app, then ask for a
       // new one straight away.
-      await ref.read(sessionProvider.notifier).disableLock();
+      await ref.read(sessionProvider.notifier).disableLock(viaRecovery: true);
       router.go(RouteNames.home);
       router.push(RouteNames.pinSetup);
     } else {

@@ -396,3 +396,14 @@ int notificationIdFor(String key) {
   }
   return h == 0 ? 1 : h;
 }
+
+/// [notificationIdFor] for [key], moved to the next free id if another
+/// notification in the same batch already took it (a hash collision would
+/// otherwise make the second reminder silently replace the first).
+int uniqueNotificationId(String key, Set<int> used) {
+  var id = notificationIdFor(key);
+  while (!used.add(id)) {
+    id = id >= 0x7fffffff ? 1 : id + 1;
+  }
+  return id;
+}

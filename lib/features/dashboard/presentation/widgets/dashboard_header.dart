@@ -4,8 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../../../core/utils/app_dates.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../profile/data/profile_repository.dart';
 import '../../../notifications/presentation/notification_screens.dart';
@@ -30,7 +30,10 @@ class DashboardHeader extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(DateFormat.MMMMEEEEd().format(now), style: t.bodySmall),
+              Text(
+                AppDates.longWeekdayMonthDay().format(now),
+                style: t.bodySmall,
+              ),
               Text(
                 '${greetingFor(now)}${profile == null ? '' : ', ${profile.name.split(' ').first}'}',
                 style: t.headlineMedium,

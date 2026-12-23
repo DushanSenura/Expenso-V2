@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../../design_system/components/error_state.dart';
+import '../../../core/utils/app_dates.dart';
 import '../../../design_system/glass/glass_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/database/app_database.dart';
@@ -180,7 +181,10 @@ class _Body extends ConsumerWidget {
                 ),
                 row('Merchant', tx.merchant),
                 row('Description', tx.description),
-                row('Date', DateFormat.yMMMEd().add_jm().format(tx.occurredAt)),
+                row(
+                  'Date',
+                  AppDates.weekdayDate().add_jm().format(tx.occurredAt),
+                ),
                 row('Notes', tx.notes),
                 row(
                   'Tags',
@@ -209,8 +213,8 @@ class _Body extends ConsumerWidget {
           ],
           const SizedBox(height: AppSpacing.lg),
           Text(
-            'Created ${DateFormat.yMMMd().add_jm().format(tx.createdAt)} · '
-            'Updated ${DateFormat.yMMMd().add_jm().format(tx.updatedAt)}',
+            'Created ${AppDates.date().add_jm().format(tx.createdAt)} · '
+            'Updated ${AppDates.date().add_jm().format(tx.updatedAt)}',
             style: t.bodySmall,
           ),
         ],
@@ -235,8 +239,9 @@ class TransactionEditScreen extends ConsumerWidget {
           ),
           error: (_, _) => Scaffold(
             appBar: AppBar(),
-            body: const Center(
-              child: Text('This transaction no longer exists.'),
+            body: ErrorState(
+              what: 'this transaction',
+              onRetry: () => ref.invalidate(transactionDetailProvider(id)),
             ),
           ),
           data: (d) => TransactionFormScreen(initial: d),

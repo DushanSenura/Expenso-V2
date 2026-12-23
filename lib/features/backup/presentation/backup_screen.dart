@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/app_dates.dart';
 import '../../../design_system/glass/glass_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -14,6 +15,7 @@ import '../../dashboard/application/dashboard_providers.dart';
 import '../../notifications/application/notification_settings.dart';
 import '../../settings/application/privacy_controller.dart';
 import '../data/backup_service.dart';
+import 'data_health_card.dart';
 
 const _tableLabels = {
   'accounts': 'Accounts',
@@ -136,6 +138,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         mimeType: 'application/json',
         dialogTitle: 'Save backup',
       );
+      if (saved) await svc.logBackupSaved(encrypted: password != null);
       if (mounted) {
         _snack(
           saved
@@ -204,7 +207,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   }
 
   Future<bool?> _confirmRestore(BackupPreview p) {
-    final df = DateFormat.yMMMd().add_jm();
+    final df = AppDates.date().add_jm();
     return showDialog<bool>(
       context: context,
       builder: (c) => GlassAlertDialog(
@@ -321,6 +324,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
               'the result.',
               style: t.bodySmall,
             ),
+            const SizedBox(height: AppSpacing.xl),
+            const Divider(),
+            const SizedBox(height: AppSpacing.md),
+            const DataHealthCard(),
             const SizedBox(height: AppSpacing.xl),
             const Divider(),
             const SizedBox(height: AppSpacing.md),

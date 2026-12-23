@@ -206,7 +206,8 @@ final reportDataProvider = Provider<AsyncValue<ReportData>>((ref) {
   final prevFlow = ref.watch(flowProvider(w.previous));
   final splits = ref.watch(splitsProvider(w.window));
   final prevSplits = ref.watch(splitsProvider(w.previous));
-  final all = ref.watch(allTransactionsProvider);
+  final ledger = ref.watch(netWorthLedgerProvider);
+  final trend = ref.watch(sixMonthTrendProvider(cur.code));
   final accounts = ref.watch(allAccountsProvider);
   final fds = ref.watch(fixedDepositsProvider);
   final goals = ref.watch(goalsProvider);
@@ -219,7 +220,8 @@ final reportDataProvider = Provider<AsyncValue<ReportData>>((ref) {
     prevFlow,
     splits,
     prevSplits,
-    all,
+    ledger,
+    trend,
     accounts,
     fds,
     goals,
@@ -242,20 +244,11 @@ final reportDataProvider = Provider<AsyncValue<ReportData>>((ref) {
   final spending = spendingByCategory(txs, splits.value!);
   final prevSpending = spendingByCategory(prevFlow.value!, prevSplits.value!);
 
-  final earliest = all.value!.isEmpty
-      ? now
-      : all.value!.first.occurredAt.isBefore(now)
-      ? all.value!.first.occurredAt
-      : now;
-  final histFrom = DateTime(earliest.year, earliest.month, 1);
-  final minFrom = DateTime(now.year, now.month - 11, 1);
   final rows = acctRows.map((a) => a.account).toList();
-  final history = netWorthHistory(
-    from: histFrom.isBefore(minFrom) ? minFrom : histFrom,
-    to: now,
+  final history = netWorthSeries(
+    ledger: ledger.value!,
     currencyCode: cur.code,
     accounts: rows,
-    transactions: all.value!,
     deposits: deposits,
   );
 
@@ -289,20 +282,8 @@ final reportDataProvider = Provider<AsyncValue<ReportData>>((ref) {
       merchants: merchantTotals(txs),
       weekday: weekdayWeekend(txs, w.window.from, w.window.to, now: now),
       spikes: spendingSpikes(txs, w.window.from, w.window.to, now: now),
-      trend: monthlyTrend(
-        all.value!.where((t) => t.currencyCode == cur.code),
-        DateTime(now.year, now.month - 5, 1),
-        now,
-      ),
-      netWorthNow: history.isEmpty
-          ? netWorthAt(
-              at: now,
-              currencyCode: cur.code,
-              accounts: rows,
-              transactions: all.value!,
-              deposits: deposits,
-            )
-          : history.last,
+      trend: trend.value!,
+      netWorthNow: history.last,
       netWorthHistory: history,
       accounts: acctRows.where((a) => !a.account.isArchived).toList(),
       budgets: budgets.value!,
@@ -344,9 +325,9 @@ final healthProvider = Provider<AsyncValue<HealthScore>>((ref) {
   final accounts = ref.watch(allAccountsProvider);
   final fds = ref.watch(fixedDepositsProvider);
   final budgets = ref.watch(budgetProgressProvider);
-  final all = ref.watch(allTransactionsProvider);
+  final ledger = ref.watch(netWorthLedgerProvider);
   final th = ref.watch(budgetThresholdsProvider);
-  final gate = _gate<HealthScore>([flow, accounts, fds, budgets, all]);
+  final gate = _gate<HealthScore>([flow, accounts, fds, budgets, ledger]);
   if (gate != null) return gate;
 
   final t = totalsOf(flow.value!);
@@ -369,13 +350,12 @@ final healthProvider = Provider<AsyncValue<HealthScore>>((ref) {
         (a) => !a.account.isLiability && savingsTypes.contains(a.account.type),
       )
       .fold<int>(0, (s, a) => s + a.balanceMinor);
-  final nw = netWorthAt(
-    at: now,
+  final nw = netWorthSeries(
+    ledger: ledger.value!,
     currencyCode: cur.code,
     accounts: accounts.value!.map((a) => a.account),
-    transactions: all.value!,
     deposits: fds.value!,
-  );
+  ).last;
   return AsyncData(
     computeHealth(
       HealthInputs(

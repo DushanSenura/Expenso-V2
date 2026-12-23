@@ -10,6 +10,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../app/router/route_names.dart';
 import '../../../app/theme/app_tokens.dart';
+import '../../../core/database/audit.dart';
+import '../../../core/database/database_provider.dart';
 import '../../../core/money/money.dart';
 import '../../authentication/application/session_controller.dart';
 import '../../authentication/domain/credential_service.dart';
@@ -104,7 +106,14 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     final email = _email.text.trim();
     final creds = ref.read(credentialServiceProvider);
     if (_password.text.isNotEmpty) {
+      final had = await creds.hasCredentials();
       await creds.set(email, _password.text);
+      await ref
+          .read(appDatabaseProvider)
+          .auditEvent(
+            'security',
+            had ? 'recovery_password_changed' : 'recovery_password_set',
+          );
     } else {
       await creds.setEmail(email);
     }

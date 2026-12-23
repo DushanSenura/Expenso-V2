@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../design_system/components/error_state.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../design_system/clay/clay_card.dart';
 import '../../../../design_system/components/loading_skeleton.dart';
@@ -32,7 +33,11 @@ class InsightsCard extends ConsumerWidget {
           ),
           async.when(
             loading: () => const LoadingSkeleton(height: 70),
-            error: (_, _) => const Text('Could not load insights.'),
+            error: (_, _) => ErrorState(
+              compact: true,
+              what: 'insights',
+              onRetry: () => ref.invalidate(insightsProvider),
+            ),
             data: (list) {
               if (list.isEmpty) {
                 return Padding(

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../../design_system/components/error_state.dart';
+import '../../../core/utils/app_dates.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/database/app_database.dart';
@@ -31,7 +32,7 @@ class RecurringScreen extends ConsumerWidget {
       for (final r in rules.value ?? const <RecurringRule>[]) r.id: r,
     };
     final svc = ref.read(recurringServiceProvider);
-    final df = DateFormat.yMMMd();
+    final df = AppDates.date();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Recurring transactions')),
@@ -42,11 +43,9 @@ class RecurringScreen extends ConsumerWidget {
       ),
       body: rules.when(
         loading: () => const Center(child: BrandLoader()),
-        error: (_, _) => Center(
-          child: TextButton(
-            onPressed: () => ref.invalidate(recurringRulesProvider),
-            child: const Text('Could not load rules. Retry'),
-          ),
+        error: (_, _) => ErrorState(
+          what: 'rules',
+          onRetry: () => ref.invalidate(recurringRulesProvider),
         ),
         data: (list) => ListView(
           padding: const EdgeInsets.fromLTRB(
@@ -135,7 +134,7 @@ class RecurringScreen extends ConsumerWidget {
                               Text(
                                 r.isPaused
                                     ? 'Paused'
-                                    : '${Frequency.parse(r.frequency).label} · next ${DateFormat.MMMd().format(r.nextDue)}'
+                                    : '${Frequency.parse(r.frequency).label} · next ${AppDates.monthDay().format(r.nextDue)}'
                                           '${r.autoPost ? ' · automatic' : ' · asks first'}',
                                 style: t.bodySmall,
                               ),

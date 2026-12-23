@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../design_system/components/error_state.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/database/app_database.dart';
@@ -48,9 +49,10 @@ class BudgetProgressCard extends ConsumerWidget {
           ),
           async.when(
             loading: () => const LoadingSkeleton(height: 90),
-            error: (_, _) => TextButton(
-              onPressed: () => ref.invalidate(budgetProgressProvider),
-              child: const Text('Could not load budgets. Retry'),
+            error: (_, _) => ErrorState(
+              compact: true,
+              what: 'budgets',
+              onRetry: () => ref.invalidate(budgetProgressProvider),
             ),
             data: (list) {
               if (list.isEmpty) {
@@ -144,9 +146,10 @@ class GoalsProgressCard extends ConsumerWidget {
           ),
           async.when(
             loading: () => const LoadingSkeleton(height: 90),
-            error: (_, _) => TextButton(
-              onPressed: () => ref.invalidate(goalsProvider),
-              child: const Text('Could not load goals. Retry'),
+            error: (_, _) => ErrorState(
+              compact: true,
+              what: 'goals',
+              onRetry: () => ref.invalidate(goalsProvider),
             ),
             data: (goals) {
               if (goals.isEmpty) {

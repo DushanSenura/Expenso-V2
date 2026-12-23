@@ -2,8 +2,9 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../../design_system/components/error_state.dart';
+import '../../../core/utils/app_dates.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../core/database/app_database.dart';
@@ -39,7 +40,7 @@ class ReportsScreen extends ConsumerWidget {
     final sel = ref.watch(reportSelectionProvider);
     final data = ref.watch(reportDataProvider);
     final w = ref.watch(reportWindowsProvider).window;
-    final df = DateFormat.MMMd();
+    final df = AppDates.monthDay();
     return DefaultTabController(
       length: 3,
       child: Scaffold(
@@ -102,11 +103,9 @@ class ReportsScreen extends ConsumerWidget {
                   padding: EdgeInsets.all(AppSpacing.lg),
                   child: LoadingSkeleton(height: 200),
                 ),
-                error: (_, _) => Center(
-                  child: TextButton(
-                    onPressed: () => ref.invalidate(reportDataProvider),
-                    child: const Text('Could not build the report. Retry'),
-                  ),
+                error: (_, _) => ErrorState(
+                  what: 'the report',
+                  onRetry: () => ref.invalidate(reportDataProvider),
                 ),
                 data: (d) => TabBarView(
                   children: [
@@ -556,7 +555,7 @@ class _Spending extends ConsumerWidget {
                   children: [
                     for (final s in d.spikes.take(5))
                       KeyValueRow(
-                        DateFormat.MMMEd().format(s.day),
+                        AppDates.weekdayMonthDay().format(s.day),
                         '${fmt(s.amount)} (usually ${fmt(s.average)})',
                       ),
                   ],

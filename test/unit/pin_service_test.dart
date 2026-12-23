@@ -28,13 +28,38 @@ void main() {
   test('PIN is never stored in plaintext', () async {
     await svc.setPin('123456');
     expect(await svc.hasPin(), isTrue);
-    for (final v in store.data.values) {
+    for (final e in store.data.entries.where((e) => e.key != 'pin_iter')) {
+      final v = e.value;
       expect(v.contains('123456'), isFalse);
       expect(
         utf8.decode(base64Decode(v), allowMalformed: true),
         isNot('123456'),
       );
     }
+  });
+
+  test('a legacy hash (no stored cost) verifies and is upgraded', () async {
+    const legacy = PinHasher(iterations: PinHasher.legacyIterations);
+    final salt = legacy.newSalt();
+    store.data['pin_salt'] = base64Encode(salt);
+    store.data['pin_hash'] = base64Encode(legacy.hash('123456', salt));
+    expect(store.data.containsKey('pin_iter'), isFalse);
+    final svc = PinService(
+      store,
+      prefs,
+      hasher: const PinHasher(iterations: 20000),
+      now: () => clock,
+    );
+
+    expect((await svc.verify('000000')).result, PinResult.wrong);
+    expect((await svc.verify('123456')).result, PinResult.ok);
+    expect(store.data['pin_iter'], '20000'); // rewritten at the current cost
+    expect((await svc.verify('123456')).result, PinResult.ok);
+    expect((await svc.verify('000000')).result, PinResult.wrong);
+  });
+
+  test('new hashes use a strong default cost', () {
+    expect(const PinHasher().iterations, greaterThanOrEqualTo(100000));
   });
 
   test('verifies correct and rejects wrong PIN', () async {

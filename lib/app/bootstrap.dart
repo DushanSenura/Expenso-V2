@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../features/backup/data/backup_service.dart';
+import '../features/notifications/application/notification_navigation.dart';
 import '../features/notifications/application/notification_settings.dart';
 import '../features/notifications/data/notification_gateway.dart';
 import '../features/notifications/data/notification_service.dart';
+import '../features/notifications/domain/notification_payload.dart';
 import '../features/recurring_transactions/data/recurring_service.dart';
 import '../features/savings_automation/data/automation_service.dart';
 import 'app.dart';
@@ -32,6 +34,13 @@ Future<void> _housekeeping(ProviderContainer c) async {
   );
   // Reminders: set up the OS gateway, then sync the in-app centre and schedule.
   await step(() => c.read(notificationGatewayProvider).init());
+  // Launched by tapping a notification? Remember where it should lead; it is
+  // opened once the app is unlocked.
+  await step(() async {
+    final raw = await c.read(notificationGatewayProvider).launchPayload();
+    final p = NotificationPayload.decode(raw);
+    if (p != null) c.read(pendingNotificationProvider.notifier).offer(p);
+  });
   await step(() async {
     await c.read(notificationServiceProvider).prune();
     await c.read(notificationSyncProvider)();

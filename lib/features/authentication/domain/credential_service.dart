@@ -25,6 +25,7 @@ class CredentialService {
   static const _kEmail = 'cred_email';
   static const _kSalt = 'cred_salt';
   static const _kHash = 'cred_hash';
+  static const _kIter = 'cred_iter';
   static const _kFails = 'cred_fail_count';
   static const _kLockUntil = 'cred_lock_until';
 
@@ -51,7 +52,11 @@ class CredentialService {
     }
     final salt = _hasher.newSalt();
     await _store.write(_kSalt, base64Encode(salt));
-    await _store.write(_kHash, base64Encode(_hasher.hash(password, salt)));
+    await _store.write(
+      _kHash,
+      base64Encode(await _hasher.hashAsync(password, salt)),
+    );
+    await _store.write(_kIter, '${_hasher.iterations}');
     await _reset();
   }
 
@@ -76,13 +81,15 @@ class CredentialService {
       return const PinCheck(PinResult.wrong);
     }
     // Check both fields every time so the answer never says which was wrong.
-    final passwordOk = _hasher.verify(
-      password,
-      base64Decode(salt),
-      base64Decode(hash),
-    );
+    final stored =
+        int.tryParse(await _store.read(_kIter) ?? '') ??
+        PinHasher.legacyIterations;
+    final passwordOk = await _hasher
+        .withIterations(stored)
+        .verifyAsync(password, base64Decode(salt), base64Decode(hash));
     final emailOk = normalizeEmail(email) == storedEmail;
     if (passwordOk && emailOk) {
+      if (stored < _hasher.iterations) await setPassword(password);
       await _reset();
       return const PinCheck(PinResult.ok);
     }
@@ -104,6 +111,7 @@ class CredentialService {
     await _store.delete(_kEmail);
     await _store.delete(_kSalt);
     await _store.delete(_kHash);
+    await _store.delete(_kIter);
     await _reset();
   }
 

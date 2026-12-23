@@ -1,3 +1,5 @@
+import 'package:expenso_v2/features/authentication/application/session_controller.dart';
+import 'package:expenso_v2/core/security/pin_hasher.dart';
 import 'package:expenso_v2/app/app.dart';
 import 'package:expenso_v2/app/theme/theme_controller.dart';
 import 'package:expenso_v2/core/database/app_database.dart';
@@ -16,6 +18,7 @@ import 'package:expenso_v2/features/savings_goals/data/goal_repository.dart';
 import 'package:expenso_v2/features/subscriptions/data/subscription_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -28,6 +31,7 @@ Future<void> pumpExpenso(
   double textScale = 1,
   bool systemReduceMotion = false,
   Brightness brightness = Brightness.light,
+  List<Override> overrides = const [],
 }) async {
   SharedPreferences.setMockInitialValues({
     'onboarding_done': true,
@@ -93,6 +97,7 @@ Future<void> pumpExpenso(
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(sp),
+        pinHasherProvider.overrideWithValue(const PinHasher(iterations: 10)),
         accountsProvider.overrideWith((ref) => Stream.value(accounts)),
         allAccountsProvider.overrideWith((ref) => Stream.value(accounts)),
         allCategoriesProvider.overrideWith((ref) => Stream.value([category])),
@@ -153,6 +158,9 @@ Future<void> pumpExpenso(
         ),
         unreadNotificationsProvider.overrideWith((ref) => Stream.value(2)),
         profileProvider.overrideWith((ref) => Stream.value(null)),
+        // No real database under the widget tester's fake clock.
+        notificationAutoSyncProvider.overrideWith((ref) {}),
+        ...overrides,
       ],
       child: const ExpensoApp(),
     ),

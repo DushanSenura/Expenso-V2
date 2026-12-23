@@ -49,6 +49,8 @@ class ExpensoPalette extends ThemeExtension<ExpensoPalette> {
     required this.clayShadow,
     required this.glassFill,
     required this.glassBorder,
+    required this.solidFill,
+    required this.solidBorder,
     required this.isDark,
   });
 
@@ -61,6 +63,12 @@ class ExpensoPalette extends ThemeExtension<ExpensoPalette> {
   final Color clayShadow;
   final Color glassFill;
   final Color glassBorder;
+
+  /// Opaque card fill and outline used when transparency is reduced. The
+  /// outline keeps at least 3:1 contrast with the page and the fill (WCAG
+  /// 1.4.11), so cards stay distinguishable without blur or translucency.
+  final Color solidFill;
+  final Color solidBorder;
   final bool isDark;
 
   static const dark = ExpensoPalette(
@@ -73,6 +81,8 @@ class ExpensoPalette extends ThemeExtension<ExpensoPalette> {
     clayShadow: Color(0x99020817),
     glassFill: Color(0x2EFFFFFF),
     glassBorder: Color(0x40FFFFFF),
+    solidFill: Color(0xFF17315C),
+    solidBorder: Color(0xFF6280B3),
     isDark: true,
   );
 
@@ -86,6 +96,8 @@ class ExpensoPalette extends ThemeExtension<ExpensoPalette> {
     clayShadow: Color(0x2E1E40AF),
     glassFill: Color(0xB3FFFFFF),
     glassBorder: Color(0xCCFFFFFF),
+    solidFill: Color(0xFFFFFFFF),
+    solidBorder: Color(0xFF7C8BA3),
     isDark: false,
   );
 

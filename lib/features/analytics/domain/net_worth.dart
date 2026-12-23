@@ -108,3 +108,87 @@ List<NetWorthPoint> netWorthHistory({
   }
   return out;
 }
+
+/// Per-account totals pre-computed by the database, so net worth can be found
+/// without loading every transaction into memory.
+///
+/// For each account: the date of its first transaction (as source or
+/// destination), and the sum of its transaction effects up to each date in
+/// [ats]. Equivalent to what [netWorthAt] derives from the full list.
+class Ledger {
+  const Ledger({
+    required this.ats,
+    required this.firstTx,
+    required this.effects,
+    this.earliest,
+  });
+
+  /// The dates the effects were summed to, ascending.
+  final List<DateTime> ats;
+  final Map<String, DateTime> firstTx;
+
+  /// account id -> cumulative effect up to `ats[i]`.
+  final Map<String, List<int>> effects;
+
+  /// Date of the oldest transaction of any account, if there is one.
+  final DateTime? earliest;
+}
+
+/// The month-end dates (the last one is [to] itself) that
+/// [netWorthHistory] reports on, from [from]'s month to [to]'s month.
+List<DateTime> netWorthDates(DateTime from, DateTime to) {
+  final out = <DateTime>[];
+  var m = DateTime(from.year, from.month, 1);
+  final last = DateTime(to.year, to.month, 1);
+  while (!m.isAfter(last)) {
+    final end = DateTime(
+      m.year,
+      m.month + 1,
+      1,
+    ).subtract(const Duration(milliseconds: 1));
+    out.add(end.isAfter(to) ? to : end);
+    m = DateTime(m.year, m.month + 1, 1);
+  }
+  return out;
+}
+
+/// Same rules as [netWorthAt], one point per date in `ledger.ats`.
+List<NetWorthPoint> netWorthSeries({
+  required Ledger ledger,
+  required String currencyCode,
+  required Iterable<Account> accounts,
+  required Iterable<FixedDeposit> deposits,
+}) {
+  final out = <NetWorthPoint>[];
+  for (var i = 0; i < ledger.ats.length; i++) {
+    final at = ledger.ats[i];
+    var assets = 0;
+    var liabilities = 0;
+    for (final a in accounts) {
+      if (!a.includeInTotals || a.currencyCode != currencyCode) continue;
+      final firstTx = ledger.firstTx[a.id];
+      final from = firstTx != null && firstTx.isBefore(a.createdAt)
+          ? firstTx
+          : a.createdAt;
+      if (from.isAfter(at)) continue;
+      final bal = a.openingBalanceMinor + (ledger.effects[a.id]?[i] ?? 0);
+      if (a.isLiability) {
+        if (bal < 0) {
+          liabilities += -bal;
+        } else {
+          assets += bal;
+        }
+      } else {
+        assets += bal;
+      }
+    }
+    for (final f in deposits) {
+      if (f.currencyCode != currencyCode) continue;
+      final started = !f.startDate.isAfter(at);
+      final open = f.closedAt == null || at.isBefore(f.closedAt!);
+      if (started && open) assets += f.principalMinor;
+    }
+    out.add(NetWorthPoint(at, assets, liabilities));
+  }
+  return out;
+}

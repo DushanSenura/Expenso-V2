@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../../design_system/components/error_state.dart';
+import '../../../core/utils/app_dates.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../design_system/clay/clay_card.dart';
@@ -45,11 +46,9 @@ class GoalsScreen extends ConsumerWidget {
             ),
             async.when(
               loading: () => const LoadingSkeleton(height: 120),
-              error: (_, _) => Center(
-                child: TextButton(
-                  onPressed: () => ref.invalidate(goalsProvider),
-                  child: const Text('Could not load goals. Retry'),
-                ),
+              error: (_, _) => ErrorState(
+                what: 'goals',
+                onRetry: () => ref.invalidate(goalsProvider),
               ),
               data: (goals) {
                 if (goals.isEmpty) {
@@ -133,7 +132,7 @@ class GoalCard extends StatelessWidget {
                 ),
                 Text(
                   '${(g.ratio * 100).round()}%'
-                  '${deadline == null ? '' : ' · by ${DateFormat.yMMMd().format(deadline)}'}',
+                  '${deadline == null ? '' : ' · by ${AppDates.date().format(deadline)}'}',
                   style: t.bodySmall,
                 ),
               ],

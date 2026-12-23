@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/database/audit.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/utils/ids.dart';
 
@@ -40,6 +41,7 @@ class ProfileRepository {
             ),
           );
     } else {
+      final before = existing.first;
       await (_db.update(
         _db.profiles,
       )..where((p) => p.id.equals(existing.first.id))).write(
@@ -53,6 +55,21 @@ class ProfileRepository {
           updatedAt: Value(now),
         ),
       );
+      // Only regional settings are logged, never name, email or avatar.
+      final changes = [
+        if (before.currencyCode != currencyCode)
+          'primary currency ${before.currencyCode} -> $currencyCode',
+        if (before.weekStartDay != weekStartDay)
+          'week start ${before.weekStartDay} -> $weekStartDay',
+      ];
+      if (changes.isNotEmpty) {
+        await _db.audit(
+          'profile',
+          before.id,
+          'update_regional',
+          changes.join('; '),
+        );
+      }
     }
   }
 }
