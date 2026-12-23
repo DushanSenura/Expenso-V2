@@ -117,7 +117,8 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final accounts = ref.watch(allAccountsProvider).value ?? const [];
-    final cats = ref.watch(allCategoriesProvider).value ?? const [];
+    final tree = ref.watch(categoryTreeProvider);
+    final cats = tree.ordered(includeArchived: true);
     final tags = [
       for (final g in ref.watch(tagsProvider).value ?? const <Tag>[])
         if (!g.isArchived || _f.tagIds.contains(g.id)) g,
@@ -178,7 +179,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
             Text('Categories', style: t.titleMedium),
             chips(
               cats,
-              (c) => c.name,
+              (c) => tree.label(c.id),
               (c) => c.id,
               _f.categoryIds,
               (v) => setState(
@@ -236,13 +237,16 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
             Text('Date range', style: t.titleMedium),
             Row(
               children: [
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.date_range),
-                  onPressed: _pickRange,
-                  label: Text(
-                    _f.from == null
-                        ? 'Any date'
-                        : '${df.format(_f.from!)} – ${df.format(_f.to!)}',
+                Flexible(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.date_range),
+                    onPressed: _pickRange,
+                    label: Text(
+                      _f.from == null
+                          ? 'Any date'
+                          : '${df.format(_f.from!)} – ${df.format(_f.to!)}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
                 if (_f.from != null)

@@ -149,7 +149,7 @@ class FixedDepositsScreen extends ConsumerWidget {
                             ],
                           ),
                         ),
-                        MoneyText(
+                        FlexibleMoney(
                           Money(
                             f.principalMinor,
                             Currency.byCode(f.currencyCode),
@@ -208,7 +208,8 @@ class FixedDepositDetailScreen extends ConsumerWidget {
       child: Row(
         children: [
           Expanded(child: Text(a, style: t.bodySmall)),
-          Text(b),
+          const SizedBox(width: 8),
+          Flexible(child: Text(b, textAlign: TextAlign.end)),
         ],
       ),
     );

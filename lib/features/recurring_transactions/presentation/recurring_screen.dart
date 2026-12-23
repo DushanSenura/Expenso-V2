@@ -141,7 +141,7 @@ class RecurringScreen extends ConsumerWidget {
                             ],
                           ),
                         ),
-                        MoneyText(
+                        FlexibleMoney(
                           Money(r.amountMinor, Currency.byCode(r.currencyCode)),
                           hidden: hidden,
                           style: t.titleMedium,

@@ -63,10 +63,14 @@ class SubscriptionsScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('${s.activeCount} active', style: t.bodySmall),
-                    MoneyText(
-                      Money(s.monthlyMinor, cur),
-                      hidden: hidden,
-                      style: t.headlineMedium,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: MoneyText(
+                        Money(s.monthlyMinor, cur),
+                        hidden: hidden,
+                        style: t.headlineMedium,
+                      ),
                     ),
                     Text(
                       'per month · ${hidden ? '••••' : Money(s.annualMinor, cur).format()} per year',
@@ -84,7 +88,7 @@ class SubscriptionsScreen extends ConsumerWidget {
                         Row(
                           children: [
                             Expanded(child: Text(x.name)),
-                            MoneyText(
+                            FlexibleMoney(
                               Money(subscriptionMonthly(x), cur),
                               hidden: hidden,
                               style: t.bodySmall,
@@ -131,7 +135,7 @@ class SubscriptionsScreen extends ConsumerWidget {
                               ],
                             ),
                           ),
-                          MoneyText(
+                          FlexibleMoney(
                             Money(
                               x.amountMinor,
                               Currency.byCode(x.currencyCode),

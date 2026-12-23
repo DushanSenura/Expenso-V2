@@ -69,7 +69,12 @@ class RealDbApp {
   /// Unmounts the app and releases the database. Drift cancels its streams
   /// with zero-length timers, so this must run inside the test body (before
   /// the framework checks for pending timers).
+  bool _closed = false;
+
   Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    _open.remove(this);
     await tester.pumpWidget(const SizedBox());
     // Provider streams cancel here; drift schedules zero-length timers for it.
     container.dispose();
@@ -92,6 +97,17 @@ class RealDbApp {
     }
   }
 
+  /// For screens with endless animations (loaders, carousels): lets streams
+  /// deliver and a few frames pass without waiting for the animation to end.
+  Future<void> settleLoosely() async {
+    for (var i = 0; i < 8; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+  }
+
   /// Pumps until database streams and navigation have settled.
   Future<void> settle() async {
     for (var i = 0; i < 6; i++) {
@@ -111,6 +127,8 @@ class RealDbApp {
     Map<String, Object> prefs = const {},
     Future<void> Function(AppDatabase db)? seed,
     Brightness brightness = Brightness.light,
+    double textScale = 1,
+    bool settleFully = true,
   }) async {
     SharedPreferences.setMockInitialValues(prefs);
     final sp = await SharedPreferences.getInstance();
@@ -149,13 +167,23 @@ class RealDbApp {
               ? AppTheme.dark()
               : AppTheme.light(),
           routerConfig: router,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
         ),
       ),
     );
     final app = RealDbApp._(tester, db, container, router);
     app._tmp = tmp;
     _open.add(app);
-    await app.settle();
+    if (settleFully) {
+      await app.settle();
+    } else {
+      await app.settleLoosely();
+    }
     return app;
   }
 
@@ -183,7 +211,7 @@ void realDbTest(
     try {
       await body(tester);
     } finally {
-      for (final a in RealDbApp._open.reversed) {
+      for (final a in [...RealDbApp._open].reversed) {
         await a.close();
       }
       RealDbApp._open.clear();

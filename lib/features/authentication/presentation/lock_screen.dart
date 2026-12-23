@@ -145,38 +145,41 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     return Scaffold(
       body: SafeArea(
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.lock_outline, size: 48),
-                  const SizedBox(height: AppSpacing.md),
-                  Text('Enter your PIN', style: t.headlineMedium),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    _lockedFor != null
-                        ? 'Too many attempts. Try again in ${_lockedFor!.inSeconds}s.'
-                        : (_message ?? ' '),
-                    style: t.bodySmall,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  PinEntry(onComplete: _submit, enabled: _lockedFor == null),
-                  const SizedBox(height: AppSpacing.md),
-                  if (bio)
-                    TextButton.icon(
-                      onPressed: _biometric,
-                      icon: const Icon(Icons.fingerprint),
-                      label: const Text('Use biometrics'),
+          child: SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.lock_outline, size: 48),
+                    const SizedBox(height: AppSpacing.md),
+                    Text('Enter your PIN', style: t.headlineMedium),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      _lockedFor != null
+                          ? 'Too many attempts. Try again in ${_lockedFor!.inSeconds}s.'
+                          : (_message ?? ' '),
+                      style: t.bodySmall,
+                      textAlign: TextAlign.center,
                     ),
-                  TextButton(
-                    onPressed: _forgot,
-                    child: const Text('Forgot PIN?'),
-                  ),
-                ],
+                    const SizedBox(height: AppSpacing.lg),
+                    PinEntry(onComplete: _submit, enabled: _lockedFor == null),
+                    const SizedBox(height: AppSpacing.md),
+                    if (bio)
+                      TextButton.icon(
+                        onPressed: _biometric,
+                        icon: const Icon(Icons.fingerprint),
+                        label: const Text('Use biometrics'),
+                      ),
+                    TextButton(
+                      onPressed: _forgot,
+                      child: const Text('Forgot PIN?'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

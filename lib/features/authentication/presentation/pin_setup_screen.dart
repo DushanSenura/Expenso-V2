@@ -66,27 +66,30 @@ class _PinSetupScreenState extends ConsumerState<PinSetupScreen> {
       ),
       body: SafeArea(
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    _first == null ? 'Create a PIN' : 'Confirm your PIN',
-                    style: t.headlineMedium,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    _error ??
-                        'Choose a ${PinService.pinLength}-digit PIN to lock Expenso.',
-                    style: t.bodySmall,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  PinEntry(onComplete: _onPin),
-                ],
+          child: SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      _first == null ? 'Create a PIN' : 'Confirm your PIN',
+                      style: t.headlineMedium,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      _error ??
+                          'Choose a ${PinService.pinLength}-digit PIN to lock Expenso.',
+                      style: t.bodySmall,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    PinEntry(onComplete: _onPin),
+                  ],
+                ),
               ),
             ),
           ),

@@ -10,11 +10,19 @@ import 'package:leak_tracker_flutter_testing/leak_tracker_flutter_testing.dart';
 /// painting axis labels and tooltips and does not dispose them. Only tests that
 /// draw a chart report it, so it is ignored by class name rather than turning
 /// the leak check off. `ImageStreamCompleterHandle` is held by Flutter's global
-/// image cache (the splash logo), as is _LiveImage; neither is app code.
+/// image cache (the splash/about logo), as are _LiveImage, Image, ImageInfo and
+/// _CachedImage; none is app code.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   LeakTesting.enable();
   LeakTesting.settings = LeakTesting.settings.withIgnored(
-    classes: const ['TextPainter', 'ImageStreamCompleterHandle', '_LiveImage'],
+    classes: const [
+      'TextPainter',
+      'ImageStreamCompleterHandle',
+      '_LiveImage',
+      'Image',
+      'ImageInfo',
+      '_CachedImage',
+    ],
   );
   await testMain();
 }

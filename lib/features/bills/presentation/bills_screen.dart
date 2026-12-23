@@ -100,7 +100,7 @@ class BillsScreen extends ConsumerWidget {
                             ],
                           ),
                         ),
-                        MoneyText(
+                        FlexibleMoney(
                           Money(b.amountMinor, Currency.byCode(b.currencyCode)),
                           hidden: hidden,
                           style: t.titleMedium,

@@ -126,7 +126,8 @@ class KeyValueRow extends StatelessWidget {
         Expanded(
           child: Text(label, style: Theme.of(context).textTheme.bodySmall),
         ),
-        Text(value),
+        const SizedBox(width: 8),
+        Flexible(child: Text(value, textAlign: TextAlign.end)),
       ],
     ),
   );

@@ -81,33 +81,35 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 controller: _controller,
                 itemCount: _pages.length,
                 onPageChanged: (i) => setState(() => _index = i),
-                itemBuilder: (_, i) => Padding(
-                  padding: const EdgeInsets.all(AppSpacing.xl),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      ClayCard(
-                        padding: const EdgeInsets.all(40),
-                        radius: AppRadii.lg,
-                        child: Icon(
-                          _pages[i].icon,
-                          size: 88,
-                          color: AppColors.cyan,
+                itemBuilder: (_, i) => Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(AppSpacing.xl),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ClayCard(
+                          padding: const EdgeInsets.all(40),
+                          radius: AppRadii.lg,
+                          child: Icon(
+                            _pages[i].icon,
+                            size: 88,
+                            color: AppColors.cyan,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: AppSpacing.xxl),
-                      Text(
-                        _pages[i].title,
-                        style: t.headlineMedium,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      Text(
-                        _pages[i].body,
-                        style: t.bodyMedium,
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
+                        const SizedBox(height: AppSpacing.xxl),
+                        Text(
+                          _pages[i].title,
+                          style: t.headlineMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          _pages[i].body,
+                          style: t.bodyMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
