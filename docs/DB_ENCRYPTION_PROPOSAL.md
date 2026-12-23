@@ -1,7 +1,9 @@
 # Proposal: database encryption at rest
 
-**Status: PROPOSAL ONLY. Nothing in this document has been implemented.** The
-database architecture will not change until this is approved.
+**Status: APPROVED and IMPLEMENTED** (see `SECURITY.md` for the as-built
+description). Decisions taken: design as proposed; sqlite3mc via the `sqlite3`
+build hook; receipts not encrypted; Windows not a release target. The text
+below is the original proposal.
 
 ## 1. Problem
 

@@ -37,6 +37,7 @@ dependencies:
   go_router: ^18.1.4
   drift: ^2.35.4
   drift_flutter: ^0.3.1
+  sqlite3: ^3.5.2
   path_provider: ^2.1.6
   path: ^1.9.1
   shared_preferences: ^2.5.6
@@ -69,7 +70,6 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   drift_dev: ^2.35.3
   build_runner: ^2.15.1
-  sqlite3: ^3.5.2
   leak_tracker_flutter_testing: ^3.0.10
   flutter_launcher_icons: ^0.14.4
 
@@ -77,6 +77,13 @@ dev_dependencies:
 # following page: https://dart.dev/tools/pub/pubspec
 
 # The following section is specific to Flutter packages.
+# SQLite3 Multiple Ciphers replaces the stock SQLite build so the database
+# file can be encrypted at rest (see docs/SECURITY.md).
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc
+
 flutter:
 
   # The following line ensures that the Material Icons font is

@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/database/database_connection.dart';
+import '../core/database/database_encryption.dart';
 import '../features/backup/data/backup_service.dart';
 import '../features/notifications/application/notification_navigation.dart';
 import '../features/notifications/application/notification_settings.dart';
@@ -13,6 +15,7 @@ import '../features/notifications/domain/notification_payload.dart';
 import '../features/recurring_transactions/data/recurring_service.dart';
 import '../features/savings_automation/data/automation_service.dart';
 import 'app.dart';
+import 'database_recovery_app.dart';
 import 'theme/theme_controller.dart';
 
 /// Launch-time housekeeping. Every step is idempotent and safe to fail: the
@@ -49,6 +52,14 @@ Future<void> _housekeeping(ProviderContainer c) async {
 
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Encrypt or migrate the database before anything reads it.
+  try {
+    await DatabaseSession.ensureReady();
+  } on DatabaseKeyLostException {
+    DatabaseSession.reset();
+    runApp(DatabaseRecoveryApp(onRestart: bootstrap));
+    return;
+  }
   final prefs = await SharedPreferences.getInstance();
   final container = ProviderContainer(
     overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
