@@ -1,3 +1,4 @@
+import '../../categories/data/category_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../analytics/application/analytics_providers.dart';
@@ -64,5 +65,6 @@ final weeklyReviewProvider = FutureProvider.autoDispose
             ? upcomingWithin(now, 7, cur.code, bills, subs)
             : const [],
         insights: insights,
+        parentOf: ref.watch(categoryTreeProvider).parentOf,
       );
     });

@@ -158,6 +158,7 @@ class ReportData {
     required this.summary,
     required this.previousSummary,
     required this.spending,
+    required this.spendingDetail,
     required this.spendingChanges,
     required this.merchants,
     required this.weekday,
@@ -179,7 +180,12 @@ class ReportData {
   final DateWindow previous;
   final PeriodSummary summary;
   final PeriodSummary previousSummary;
+
+  /// Per top-level category, with its subcategories rolled up.
   final List<CategorySlice> spending;
+
+  /// Per exact category (subcategories listed separately from their parent).
+  final List<CategorySlice> spendingDetail;
   final List<CategoryChange> spendingChanges;
   final List<MerchantStat> merchants;
   final WeekdaySplit weekday;
@@ -216,6 +222,7 @@ final reportDataProvider = Provider<AsyncValue<ReportData>>((ref) {
   final rules = ref.watch(recurringRulesProvider);
 
   final gate = _gate<ReportData>([
+    ref.watch(allCategoriesProvider),
     flow,
     prevFlow,
     splits,
@@ -241,8 +248,14 @@ final reportDataProvider = Provider<AsyncValue<ReportData>>((ref) {
     w.previous.to,
     now: now,
   );
-  final spending = spendingByCategory(txs, splits.value!);
-  final prevSpending = spendingByCategory(prevFlow.value!, prevSplits.value!);
+  final parentOf = ref.watch(categoryTreeProvider).parentOf;
+  final spending = spendingByCategory(txs, splits.value!, parentOf: parentOf);
+  final spendingDetail = spendingByCategory(txs, splits.value!);
+  final prevSpending = spendingByCategory(
+    prevFlow.value!,
+    prevSplits.value!,
+    parentOf: parentOf,
+  );
 
   final rows = acctRows.map((a) => a.account).toList();
   final history = netWorthSeries(
@@ -278,8 +291,9 @@ final reportDataProvider = Provider<AsyncValue<ReportData>>((ref) {
       summary: summary,
       previousSummary: prevSummary,
       spending: spending,
+      spendingDetail: spendingDetail,
       spendingChanges: compareCategories(spending, prevSpending),
-      merchants: merchantTotals(txs),
+      merchants: merchantTotals(txs, currencyCode: cur.code),
       weekday: weekdayWeekend(txs, w.window.from, w.window.to, now: now),
       spikes: spendingSpikes(txs, w.window.from, w.window.to, now: now),
       trend: trend.value!,
@@ -437,7 +451,12 @@ final insightsProvider = Provider<AsyncValue<List<Insight>>>((ref) {
   final nowTotals = totalsOf(thisFlow.value!);
   final lastTotals = totalsOf(lastFlow.value!);
   Map<String, int> byCat(List<Transaction> t, List<TransactionSplit> s) => {
-    for (final c in spendingByCategory(t, s)) c.categoryId: c.amountMinor,
+    for (final c in spendingByCategory(
+      t,
+      s,
+      parentOf: ref.read(categoryTreeProvider).parentOf,
+    ))
+      c.categoryId: c.amountMinor,
   };
 
   final byGoal = <String, List<GoalEntry>>{};

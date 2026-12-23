@@ -152,10 +152,18 @@ class CategorySlice {
 
 /// Expense totals per category, largest first. Split expenses contribute
 /// their individual parts instead of the (category-less) parent amount.
+///
+/// With [parentOf] (`subcategory id -> parent id`) each subcategory's spending
+/// is rolled up into its parent, so a parent's slice is the total of its own
+/// and its subcategories' transactions. Every transaction or split part has
+/// exactly one category, so nothing is counted twice. Without it the result is
+/// per exact category (the subcategory breakdown).
 List<CategorySlice> spendingByCategory(
   Iterable<Transaction> txs,
-  Iterable<TransactionSplit> splits,
-) {
+  Iterable<TransactionSplit> splits, {
+  Map<String, String> parentOf = const {},
+}) {
+  String key(String id) => parentOf[id] ?? id;
   final splitsByTx = <String, List<TransactionSplit>>{};
   for (final s in splits) {
     (splitsByTx[s.transactionId] ??= []).add(s);
@@ -165,10 +173,12 @@ List<CategorySlice> spendingByCategory(
     final parts = splitsByTx[t.id];
     if (parts != null && parts.isNotEmpty) {
       for (final s in parts) {
-        totals[s.categoryId] = (totals[s.categoryId] ?? 0) + s.amountMinor;
+        final k = key(s.categoryId);
+        totals[k] = (totals[k] ?? 0) + s.amountMinor;
       }
     } else if (t.categoryId != null) {
-      totals[t.categoryId!] = (totals[t.categoryId!] ?? 0) + t.amountMinor;
+      final k = key(t.categoryId!);
+      totals[k] = (totals[k] ?? 0) + t.amountMinor;
     }
   }
   final out = [for (final e in totals.entries) CategorySlice(e.key, e.value)]

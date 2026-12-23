@@ -317,7 +317,10 @@ class _ObligationFormState extends ConsumerState<ObligationFormScreen> {
                 child: Text('Bills & Utilities (default)'),
               ),
               for (final c in cats)
-                DropdownMenuItem(value: c.id, child: Text(c.name)),
+                DropdownMenuItem(
+                  value: c.id,
+                  child: Text(ref.watch(categoryTreeProvider).label(c.id)),
+                ),
             ],
             onChanged: (v) => setState(() => _categoryId = v),
           ),

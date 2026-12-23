@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_tokens.dart';
-import '../../../core/database/app_database.dart';
 import '../../../core/money/money.dart';
 import '../../../design_system/clay/clay_card.dart';
 import '../../accounts/data/account_repository.dart';
@@ -48,10 +47,6 @@ class _Body extends ConsumerWidget {
     final tx = detail.tx;
     final t = Theme.of(context).textTheme;
     final cur = Currency.byCode(tx.currencyCode);
-    final cats = {
-      for (final c in ref.watch(allCategoriesProvider).value ?? <Category>[])
-        c.id: c,
-    };
     final accts = {
       for (final a
           in ref.watch(allAccountsProvider).value ??
@@ -177,7 +172,9 @@ class _Body extends ConsumerWidget {
                 ],
                 row(
                   'Category',
-                  tx.categoryId == null ? null : cats[tx.categoryId]?.name,
+                  tx.categoryId == null
+                      ? null
+                      : ref.watch(categoryTreeProvider).label(tx.categoryId!),
                 ),
                 row('Merchant', tx.merchant),
                 row('Description', tx.description),
@@ -207,7 +204,9 @@ class _Body extends ConsumerWidget {
             Text('Split', style: t.titleMedium),
             for (final s in detail.splits)
               ListTile(
-                title: Text(cats[s.categoryId]?.name ?? 'Category'),
+                title: Text(
+                  ref.watch(categoryTreeProvider).label(s.categoryId),
+                ),
                 trailing: Text(Money(s.amountMinor, cur).format()),
               ),
           ],

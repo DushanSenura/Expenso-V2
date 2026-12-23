@@ -51,6 +51,11 @@ class Categories extends Table {
   BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime()();
 
+  /// Parent category for a subcategory (null for a top-level category). The
+  /// hierarchy is at most two levels deep; the repository enforces that the
+  /// parent is top-level, of the same kind and not the category itself.
+  TextColumn get parentId => text().nullable().references(Categories, #id)();
+
   @override
   Set<Column> get primaryKey => {id};
 }

@@ -254,7 +254,7 @@ Future<void> showMerchantEditor(
                   for (final cat in cats)
                     DropdownMenuItem<String?>(
                       value: cat.id,
-                      child: Text(cat.name),
+                      child: Text(ref.read(categoryTreeProvider).label(cat.id)),
                     ),
                 ],
                 onChanged: (v) => setState(() => categoryId = v),

@@ -166,7 +166,10 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
               decoration: const InputDecoration(labelText: 'Category'),
               items: [
                 for (final c in cats)
-                  DropdownMenuItem(value: c.id, child: Text(c.name)),
+                  DropdownMenuItem(
+                    value: c.id,
+                    child: Text(ref.watch(categoryTreeProvider).label(c.id)),
+                  ),
               ],
               onChanged: (v) => setState(() => _categoryId = v),
             ),

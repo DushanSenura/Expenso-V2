@@ -399,6 +399,7 @@ class _Spending extends ConsumerWidget {
       for (final c in ref.watch(allCategoriesProvider).value ?? <Category>[])
         c.id: c,
     };
+    final parentOf = ref.watch(categoryTreeProvider).parentOf;
     final cur = d.currency;
     String fmt(int m) => hidden ? '••••' : Money(m, cur).format();
     final t = Theme.of(context).textTheme;
@@ -436,7 +437,7 @@ class _Spending extends ConsumerWidget {
                   ),
                 ),
               ),
-              for (final s in d.spending)
+              for (final s in d.spending) ...[
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
@@ -470,6 +471,35 @@ class _Spending extends ConsumerWidget {
                     ],
                   ),
                 ),
+                // Subcategory breakdown under its parent.
+                for (final sub in d.spendingDetail.where(
+                  (x) => parentOf[x.categoryId] == s.categoryId,
+                ))
+                  Padding(
+                    padding: const EdgeInsets.only(left: 42, top: 2, bottom: 2),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            cats[sub.categoryId]?.name ?? 'Subcategory',
+                            overflow: TextOverflow.ellipsis,
+                            style: t.bodySmall,
+                          ),
+                        ),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              fmt(sub.amountMinor),
+                              style: t.bodySmall,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 46),
+                      ],
+                    ),
+                  ),
+              ],
             ],
           ),
         ),

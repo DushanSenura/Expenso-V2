@@ -1380,6 +1380,20 @@ class $CategoriesTable extends Categories
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _parentIdMeta = const VerificationMeta(
+    'parentId',
+  );
+  @override
+  late final GeneratedColumn<String> parentId = GeneratedColumn<String>(
+    'parent_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES categories (id)',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1389,6 +1403,7 @@ class $CategoriesTable extends Categories
     iconKey,
     isArchived,
     createdAt,
+    parentId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1453,6 +1468,12 @@ class $CategoriesTable extends Categories
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('parent_id')) {
+      context.handle(
+        _parentIdMeta,
+        parentId.isAcceptableOrUnknown(data['parent_id']!, _parentIdMeta),
+      );
+    }
     return context;
   }
 
@@ -1490,6 +1511,10 @@ class $CategoriesTable extends Categories
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      parentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}parent_id'],
+      ),
     );
   }
 
@@ -1509,6 +1534,11 @@ class Category extends DataClass implements Insertable<Category> {
   final String iconKey;
   final bool isArchived;
   final DateTime createdAt;
+
+  /// Parent category for a subcategory (null for a top-level category). The
+  /// hierarchy is at most two levels deep; the repository enforces that the
+  /// parent is top-level, of the same kind and not the category itself.
+  final String? parentId;
   const Category({
     required this.id,
     required this.name,
@@ -1517,6 +1547,7 @@ class Category extends DataClass implements Insertable<Category> {
     required this.iconKey,
     required this.isArchived,
     required this.createdAt,
+    this.parentId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1528,6 +1559,9 @@ class Category extends DataClass implements Insertable<Category> {
     map['icon_key'] = Variable<String>(iconKey);
     map['is_archived'] = Variable<bool>(isArchived);
     map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || parentId != null) {
+      map['parent_id'] = Variable<String>(parentId);
+    }
     return map;
   }
 
@@ -1540,6 +1574,9 @@ class Category extends DataClass implements Insertable<Category> {
       iconKey: Value(iconKey),
       isArchived: Value(isArchived),
       createdAt: Value(createdAt),
+      parentId: parentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parentId),
     );
   }
 
@@ -1556,6 +1593,7 @@ class Category extends DataClass implements Insertable<Category> {
       iconKey: serializer.fromJson<String>(json['iconKey']),
       isArchived: serializer.fromJson<bool>(json['isArchived']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      parentId: serializer.fromJson<String?>(json['parentId']),
     );
   }
   @override
@@ -1569,6 +1607,7 @@ class Category extends DataClass implements Insertable<Category> {
       'iconKey': serializer.toJson<String>(iconKey),
       'isArchived': serializer.toJson<bool>(isArchived),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'parentId': serializer.toJson<String?>(parentId),
     };
   }
 
@@ -1580,6 +1619,7 @@ class Category extends DataClass implements Insertable<Category> {
     String? iconKey,
     bool? isArchived,
     DateTime? createdAt,
+    Value<String?> parentId = const Value.absent(),
   }) => Category(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -1588,6 +1628,7 @@ class Category extends DataClass implements Insertable<Category> {
     iconKey: iconKey ?? this.iconKey,
     isArchived: isArchived ?? this.isArchived,
     createdAt: createdAt ?? this.createdAt,
+    parentId: parentId.present ? parentId.value : this.parentId,
   );
   Category copyWithCompanion(CategoriesCompanion data) {
     return Category(
@@ -1602,6 +1643,7 @@ class Category extends DataClass implements Insertable<Category> {
           ? data.isArchived.value
           : this.isArchived,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      parentId: data.parentId.present ? data.parentId.value : this.parentId,
     );
   }
 
@@ -1614,14 +1656,23 @@ class Category extends DataClass implements Insertable<Category> {
           ..write('colorValue: $colorValue, ')
           ..write('iconKey: $iconKey, ')
           ..write('isArchived: $isArchived, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('parentId: $parentId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, kind, colorValue, iconKey, isArchived, createdAt);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    kind,
+    colorValue,
+    iconKey,
+    isArchived,
+    createdAt,
+    parentId,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1632,7 +1683,8 @@ class Category extends DataClass implements Insertable<Category> {
           other.colorValue == this.colorValue &&
           other.iconKey == this.iconKey &&
           other.isArchived == this.isArchived &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.parentId == this.parentId);
 }
 
 class CategoriesCompanion extends UpdateCompanion<Category> {
@@ -1643,6 +1695,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
   final Value<String> iconKey;
   final Value<bool> isArchived;
   final Value<DateTime> createdAt;
+  final Value<String?> parentId;
   final Value<int> rowid;
   const CategoriesCompanion({
     this.id = const Value.absent(),
@@ -1652,6 +1705,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     this.iconKey = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.parentId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CategoriesCompanion.insert({
@@ -1662,6 +1716,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     required String iconKey,
     this.isArchived = const Value.absent(),
     required DateTime createdAt,
+    this.parentId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -1677,6 +1732,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     Expression<String>? iconKey,
     Expression<bool>? isArchived,
     Expression<DateTime>? createdAt,
+    Expression<String>? parentId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1687,6 +1743,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       if (iconKey != null) 'icon_key': iconKey,
       if (isArchived != null) 'is_archived': isArchived,
       if (createdAt != null) 'created_at': createdAt,
+      if (parentId != null) 'parent_id': parentId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1699,6 +1756,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     Value<String>? iconKey,
     Value<bool>? isArchived,
     Value<DateTime>? createdAt,
+    Value<String?>? parentId,
     Value<int>? rowid,
   }) {
     return CategoriesCompanion(
@@ -1709,6 +1767,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       iconKey: iconKey ?? this.iconKey,
       isArchived: isArchived ?? this.isArchived,
       createdAt: createdAt ?? this.createdAt,
+      parentId: parentId ?? this.parentId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1737,6 +1796,9 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (parentId.present) {
+      map['parent_id'] = Variable<String>(parentId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1753,6 +1815,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
           ..write('iconKey: $iconKey, ')
           ..write('isArchived: $isArchived, ')
           ..write('createdAt: $createdAt, ')
+          ..write('parentId: $parentId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -14721,6 +14784,7 @@ typedef $$CategoriesTableCreateCompanionBuilder =
       required String iconKey,
       Value<bool> isArchived,
       required DateTime createdAt,
+      Value<String?> parentId,
       Value<int> rowid,
     });
 typedef $$CategoriesTableUpdateCompanionBuilder =
@@ -14732,12 +14796,30 @@ typedef $$CategoriesTableUpdateCompanionBuilder =
       Value<String> iconKey,
       Value<bool> isArchived,
       Value<DateTime> createdAt,
+      Value<String?> parentId,
       Value<int> rowid,
     });
 
 final class $$CategoriesTableReferences
     extends BaseReferences<_$AppDatabase, $CategoriesTable, Category> {
   $$CategoriesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $CategoriesTable _parentIdTable(_$AppDatabase db) =>
+      db.categories.createAlias('categories__parent_id__categories__id');
+
+  $$CategoriesTableProcessedTableManager? get parentId {
+    final $_column = $_itemColumn<String>('parent_id');
+    if ($_column == null) return null;
+    final manager = $$CategoriesTableTableManager(
+      $_db,
+      $_db.categories,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_parentIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
 
   static MultiTypedResultKey<$MerchantsTable, List<Merchant>>
   _merchantsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
@@ -14955,6 +15037,29 @@ class $$CategoriesTableFilterComposer
     column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  $$CategoriesTableFilterComposer get parentId {
+    final $$CategoriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.parentId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableFilterComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   Expression<bool> merchantsRefs(
     Expression<bool> Function($$MerchantsTableFilterComposer f) f,
@@ -15225,6 +15330,29 @@ class $$CategoriesTableOrderingComposer
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  $$CategoriesTableOrderingComposer get parentId {
+    final $$CategoriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.parentId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$CategoriesTableAnnotationComposer
@@ -15260,6 +15388,29 @@ class $$CategoriesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$CategoriesTableAnnotationComposer get parentId {
+    final $$CategoriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.parentId,
+      referencedTable: $db.categories,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.categories,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   Expression<T> merchantsRefs<T extends Object>(
     Expression<T> Function($$MerchantsTableAnnotationComposer a) f,
@@ -15503,6 +15654,7 @@ class $$CategoriesTableTableManager
           (Category, $$CategoriesTableReferences),
           Category,
           PrefetchHooks Function({
+            bool parentId,
             bool merchantsRefs,
             bool transactionsRefs,
             bool transactionSplitsRefs,
@@ -15534,6 +15686,7 @@ class $$CategoriesTableTableManager
                 Value<String> iconKey = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> parentId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CategoriesCompanion(
                 id: id,
@@ -15543,6 +15696,7 @@ class $$CategoriesTableTableManager
                 iconKey: iconKey,
                 isArchived: isArchived,
                 createdAt: createdAt,
+                parentId: parentId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -15554,6 +15708,7 @@ class $$CategoriesTableTableManager
                 required String iconKey,
                 Value<bool> isArchived = const Value.absent(),
                 required DateTime createdAt,
+                Value<String?> parentId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CategoriesCompanion.insert(
                 id: id,
@@ -15563,6 +15718,7 @@ class $$CategoriesTableTableManager
                 iconKey: iconKey,
                 isArchived: isArchived,
                 createdAt: createdAt,
+                parentId: parentId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -15575,6 +15731,7 @@ class $$CategoriesTableTableManager
               .toList(),
           prefetchHooksCallback:
               ({
+                parentId = false,
                 merchantsRefs = false,
                 transactionsRefs = false,
                 transactionSplitsRefs = false,
@@ -15598,7 +15755,39 @@ class $$CategoriesTableTableManager
                     if (recurringRulesRefs) db.recurringRules,
                     if (transactionTemplatesRefs) db.transactionTemplates,
                   ],
-                  addJoins: null,
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (parentId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.parentId,
+                                    referencedTable: $$CategoriesTableReferences
+                                        ._parentIdTable(db),
+                                    referencedColumn:
+                                        $$CategoriesTableReferences
+                                            ._parentIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (merchantsRefs)
@@ -15802,6 +15991,7 @@ typedef $$CategoriesTableProcessedTableManager =
       (Category, $$CategoriesTableReferences),
       Category,
       PrefetchHooks Function({
+        bool parentId,
         bool merchantsRefs,
         bool transactionsRefs,
         bool transactionSplitsRefs,

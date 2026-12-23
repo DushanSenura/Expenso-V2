@@ -1,3 +1,4 @@
+import '../../bills/data/payment_rollback.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -58,6 +59,15 @@ class TransactionRepository {
       final occurrences = await (_db.select(
         _db.recurringOccurrences,
       )..where((o) => o.transactionId.equals(id))).get();
+      // A savings suggestion that is still waiting for approval must not
+      // outlive the income it was based on. Applied ones stay: that money was
+      // deliberately earmarked.
+      final allocations =
+          await (_db.select(_db.ruleAllocations)..where(
+                (a) => a.sourceKey.equals(id) & a.status.equals('pending'),
+              ))
+              .get();
+      final rollbacks = await rollBackDueDates(_db, payments);
       snapshot = TransactionDetail(
         base.tx,
         base.splits,
@@ -65,7 +75,12 @@ class TransactionRepository {
         base.tagNames,
         payments: payments,
         occurrences: occurrences,
+        dueRollbacks: rollbacks,
+        allocations: allocations,
       );
+      await (_db.delete(_db.ruleAllocations)
+            ..where((a) => a.sourceKey.equals(id) & a.status.equals('pending')))
+          .go();
       await (_db.delete(
         _db.obligationPayments,
       )..where((p) => p.transactionId.equals(id))).go();
@@ -111,6 +126,10 @@ class TransactionRepository {
             transactionId: Value(d.tx.id),
           ),
         );
+      }
+      await reapplyDueDates(_db, d.dueRollbacks);
+      for (final a in d.allocations) {
+        await _db.into(_db.ruleAllocations).insert(a);
       }
       await _db.audit('transaction', d.tx.id, 'restore', d.tx.type);
     });
@@ -288,10 +307,18 @@ class TransactionRepository {
       c.add(t.accountId.isIn(f.accountIds) | t.toAccountId.isIn(f.accountIds));
     }
     if (f.categoryIds.isNotEmpty) {
+      // Choosing a parent category also matches its subcategories.
+      Expression<bool> inCategories(GeneratedColumn<String> col) {
+        final kids = _db.selectOnly(_db.categories)
+          ..addColumns([_db.categories.id])
+          ..where(_db.categories.parentId.isIn(f.categoryIds));
+        return col.isIn(f.categoryIds) | col.isInQuery(kids);
+      }
+
       final sub = _db.selectOnly(_db.transactionSplits)
         ..addColumns([_db.transactionSplits.transactionId])
-        ..where(_db.transactionSplits.categoryId.isIn(f.categoryIds));
-      c.add(t.categoryId.isIn(f.categoryIds) | t.id.isInQuery(sub));
+        ..where(inCategories(_db.transactionSplits.categoryId));
+      c.add(inCategories(t.categoryId) | t.id.isInQuery(sub));
     }
     if (f.tagIds.isNotEmpty) {
       if (f.tagMatchAll) {

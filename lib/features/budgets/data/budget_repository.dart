@@ -45,19 +45,28 @@ class BudgetRepository {
           .getSingle();
       return r.read<int>('s');
     }
+    // A budget on a parent category also counts its subcategories. Each
+    // transaction (or split part) has one category, so nothing is doubled.
+    String inScope(String col) =>
+        '($col = ? OR $col IN (SELECT id FROM categories WHERE parent_id = ?))';
+    final catVars = [
+      ...vars,
+      Variable.withString(plan.categoryId!),
+      Variable.withString(plan.categoryId!),
+    ];
     final direct = await _db
         .customSelect(
           'SELECT COALESCE(SUM(t.amount_minor),0) AS s FROM transactions t '
-          'WHERE $range AND t.category_id = ?',
-          variables: [...vars, Variable.withString(plan.categoryId!)],
+          'WHERE $range AND ${inScope('t.category_id')}',
+          variables: catVars,
         )
         .getSingle();
     final split = await _db
         .customSelect(
           'SELECT COALESCE(SUM(s.amount_minor),0) AS s FROM transaction_splits s '
           'JOIN transactions t ON t.id = s.transaction_id '
-          'WHERE $range AND s.category_id = ?',
-          variables: [...vars, Variable.withString(plan.categoryId!)],
+          'WHERE $range AND ${inScope('s.category_id')}',
+          variables: catVars,
         )
         .getSingle();
     return direct.read<int>('s') + split.read<int>('s');

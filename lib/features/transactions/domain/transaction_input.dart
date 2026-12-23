@@ -1,3 +1,4 @@
+import '../../bills/data/payment_rollback.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/errors/finance_exception.dart';
 
@@ -131,8 +132,16 @@ class TransactionDetail {
     this.tagNames, {
     this.payments = const [],
     this.occurrences = const [],
+    this.dueRollbacks = const [],
+    this.allocations = const [],
   });
   final Transaction tx;
+
+  /// Bill/subscription due dates moved back when this was deleted.
+  final List<DueRollback> dueRollbacks;
+
+  /// Pending savings-rule allocations that were removed with this income.
+  final List<RuleAllocation> allocations;
 
   /// Bill/subscription payment records that point at this transaction.
   final List<ObligationPayment> payments;

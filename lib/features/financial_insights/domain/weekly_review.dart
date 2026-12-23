@@ -47,9 +47,14 @@ WeeklyReview buildWeeklyReview({
   required int budgetsWarn,
   required List<UpcomingItem> upcoming,
   required List<Insight> insights,
+  Map<String, String> parentOf = const {},
 }) {
   final totals = totalsOf(weekTransactions);
-  final cats = spendingByCategory(weekTransactions, weekSplits);
+  final cats = spendingByCategory(
+    weekTransactions,
+    weekSplits,
+    parentOf: parentOf,
+  );
   return WeeklyReview(
     window: window,
     income: totals.income,

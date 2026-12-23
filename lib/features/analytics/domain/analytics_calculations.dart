@@ -58,12 +58,21 @@ class MerchantStat {
   final int count;
 }
 
-/// Expense totals per merchant (case-insensitive), largest first.
-List<MerchantStat> merchantTotals(Iterable<Transaction> txs, {int limit = 10}) {
+/// Expense totals per merchant (case-insensitive), largest first. Amounts in
+/// different currencies are never added: pass [currencyCode] to total one.
+List<MerchantStat> merchantTotals(
+  Iterable<Transaction> txs, {
+  int limit = 10,
+  String? currencyCode,
+}) {
   final totals = <String, int>{};
   final counts = <String, int>{};
   final display = <String, String>{};
-  for (final t in txs.where((t) => t.type == 'expense')) {
+  for (final t in txs.where(
+    (t) =>
+        t.type == 'expense' &&
+        (currencyCode == null || t.currencyCode == currencyCode),
+  )) {
     final m = t.merchant?.trim();
     if (m == null || m.isEmpty) continue;
     final key = m.toLowerCase();

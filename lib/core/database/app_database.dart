@@ -44,7 +44,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -53,6 +53,7 @@ class AppDatabase extends _$AppDatabase {
       await _createIndexes();
       await _createMerchantIndex();
       await _createAuditIndexes();
+      await _createCategoryIndex();
     },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
@@ -96,6 +97,11 @@ class AppDatabase extends _$AppDatabase {
         }
       }
       if (from < 9) await _createAuditIndexes();
+      if (from < 10) {
+        // Additive: existing categories keep their ids and become top-level.
+        await m.addColumn(categories, categories.parentId);
+        await _createCategoryIndex();
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -112,6 +118,10 @@ class AppDatabase extends _$AppDatabase {
       'ON audit_logs(entity_type, entity_id)',
     );
   }
+
+  Future<void> _createCategoryIndex() => customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_categories_parent ON categories(parent_id)',
+  );
 
   Future<void> _createMerchantIndex() => customStatement(
     'CREATE UNIQUE INDEX IF NOT EXISTS idx_merchants_name '

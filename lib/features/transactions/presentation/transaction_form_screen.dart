@@ -433,6 +433,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
   Widget build(BuildContext context) {
     final accountsAsync = ref.watch(accountsProvider);
     final cats = ref.watch(categoriesProvider);
+    final tree = ref.watch(categoryTreeProvider);
     final t = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -615,7 +616,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                             size: 18,
                             color: Color(c.colorValue),
                           ),
-                          label: Text(c.name),
+                          label: Text(tree.label(c.id)),
                           selected: _categoryId == c.id,
                           onSelected: (_) {
                             HapticFeedback.selectionClick();
@@ -628,6 +629,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                   _SplitEditor(
                     rows: _splits,
                     categories: kindCats,
+                    labelOf: tree.label,
                     currency: cur,
                     total: _amount.text,
                     onChanged: () => setState(() {}),
@@ -780,12 +782,14 @@ class _SplitEditor extends StatelessWidget {
   const _SplitEditor({
     required this.rows,
     required this.categories,
+    required this.labelOf,
     required this.currency,
     required this.total,
     required this.onChanged,
   });
   final List<_SplitRow> rows;
   final List<Category> categories;
+  final String Function(String id) labelOf;
   final Currency currency;
   final String total;
   final VoidCallback onChanged;
@@ -828,7 +832,7 @@ class _SplitEditor extends StatelessWidget {
                   decoration: const InputDecoration(labelText: 'Category'),
                   items: [
                     for (final c in categories)
-                      DropdownMenuItem(value: c.id, child: Text(c.name)),
+                      DropdownMenuItem(value: c.id, child: Text(labelOf(c.id))),
                   ],
                   onChanged: (v) {
                     rows[i].categoryId = v;

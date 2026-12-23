@@ -73,7 +73,11 @@ class _SpendingCardState extends ConsumerState<SpendingCard> {
         },
       );
     } else {
-      final slices = spendingByCategory(txAsync.value!, splitAsync.value!);
+      final slices = spendingByCategory(
+        txAsync.value!,
+        splitAsync.value!,
+        parentOf: ref.watch(categoryTreeProvider).parentOf,
+      );
       final total = slices.fold<int>(0, (a, s) => a + s.amountMinor);
       if (slices.isEmpty) {
         content = Padding(

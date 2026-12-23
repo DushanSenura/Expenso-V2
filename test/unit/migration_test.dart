@@ -34,12 +34,14 @@ void main() {
       r['name'] as String,
   ];
 
-  for (final from in [1, 2, 3, 4, 5, 6, 7, 8]) {
+  for (final from in [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
     test(
       'upgrades a version $from database to the current schema and keeps its data',
       () async {
         final raw = await currentDb();
         // Undo everything added after [from].
+        raw.execute('DROP INDEX IF EXISTS idx_categories_parent');
+        raw.execute('ALTER TABLE categories DROP COLUMN parent_id');
         if (from < 9 && from >= 2) {
           raw.execute('DROP INDEX IF EXISTS idx_audit_created');
           raw.execute('DROP INDEX IF EXISTS idx_audit_entity');
@@ -126,6 +128,20 @@ void main() {
             r['name'] as String,
         ];
         expect(cols, contains('receipt_file'));
+        final catCols = [
+          for (final r in raw.select('PRAGMA table_info(categories)'))
+            r['name'] as String,
+        ];
+        expect(catCols, contains('parent_id'), reason: 'v10 adds parent_id');
+        expect(
+          raw
+              .select(
+                'SELECT COUNT(*) c FROM categories WHERE parent_id IS NOT NULL',
+              )
+              .first['c'],
+          0,
+          reason: 'existing categories stay top-level',
+        );
         expect(
           raw.select('PRAGMA user_version').first.values.first,
           db.schemaVersion,
@@ -169,6 +185,8 @@ void main() {
     raw.execute('DROP TABLE merchants');
     raw.execute('ALTER TABLE tags DROP COLUMN color_value');
     raw.execute('ALTER TABLE tags DROP COLUMN is_archived');
+    raw.execute('DROP INDEX IF EXISTS idx_categories_parent');
+    raw.execute('ALTER TABLE categories DROP COLUMN parent_id');
     raw.execute('PRAGMA user_version = 6');
 
     final db = AppDatabase.forTesting(
@@ -221,6 +239,8 @@ void main() {
     await db0.close();
     raw.execute('ALTER TABLE tags DROP COLUMN color_value');
     raw.execute('ALTER TABLE tags DROP COLUMN is_archived');
+    raw.execute('DROP INDEX IF EXISTS idx_categories_parent');
+    raw.execute('ALTER TABLE categories DROP COLUMN parent_id');
     raw.execute('PRAGMA user_version = 7');
 
     final db = AppDatabase.forTesting(
