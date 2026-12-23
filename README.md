@@ -84,6 +84,8 @@ Everything below is implemented in the source. Gaps are listed in [Known limitat
 
 - **Accounts:** cash, bank, card, wallet and investment accounts, with opening balances and an option to exclude an account from totals. Balances are derived from the ledger, never stored.
 - **Transactions:** income, expense and transfer, with categories, merchants, notes, tags, split transactions, receipt photos and search and filters.
+- **Merchants and tags:** a merchant directory (spend, history, archive) and a tag manager (colour, rename, merge, archive, any/all filtering).
+- **Activity history:** a read-only audit log of changes, with search and filters. It never shows secrets, and it is a convenience record, not tamper-proof.
 - **Transfers:** including cross-currency transfers. A transfer is never counted as income or spending.
 - **Quick entries:** save a frequent transaction as a template and pre-fill the form from it.
 - **Currencies:** LKR, USD, EUR, GBP, INR and JPY. Amounts in different currencies are never added together without an explicit conversion.
@@ -110,10 +112,11 @@ Everything below is implemented in the source. Gaps are listed in [Known limitat
 
 ### Experience and accessibility
 
-- Light, dark and system themes; reduce-motion and reduce-transparency settings.
+- Light, dark and system themes; reduce-motion and reduce-transparency settings; a date-format preference (device, day first, month first, ISO).
 - Adaptive layouts (bottom bar on phones, rail on tablets, sidebar on desktop) and desktop keyboard shortcuts (for example `Ctrl+Shift+N` for quick actions, `Ctrl+1` to `Ctrl+5` for tabs).
 - Screen-reader labels, contrast and tap-target checks, and text scaling tested up to 2x.
-- Notification centre with optional system reminders (local notifications only).
+- Notification centre with optional system reminders (local notifications only). Tapping one opens the specific bill, subscription, deposit, goal or budget.
+- Data health check with safe, audited repairs; Android screenshot and app-switcher protection (on by default).
 
 ## 🧰 Technology stack
 
@@ -189,9 +192,10 @@ dart run build_runner build --delete-conflicting-outputs
 | Static analysis | `flutter analyze` |
 | Unit, database, widget and journey tests | `flutter test` |
 | Device UI flow | `flutter test integration_test/app_flow_test.dart -d <device id>` |
+| Coverage | `flutter test --coverage` |
 | Regenerate launcher icons | `dart run flutter_launcher_icons` |
 
-The test suite covers money and ledger rules, repositories on an in-memory database, schema migrations from version 1 to 6, backup and restore, export, calculations (budgets, forecast, insights), PIN and credential services, launch redirects, accessibility guidelines and text scaling, and an end-to-end service journey. Widget tests run with leak tracking enabled. `flutter analyze` is clean and `flutter test` passes at the time of writing. No coverage report is generated. A GitHub Actions workflow (`.github/workflows/ci.yml`) runs the format check, analysis and tests on pushes and pull requests; it has not been run yet, so its first result is unverified.
+The test suite covers money and ledger rules, repositories on an in-memory database, schema migrations from version 1 to 9, real-database widget flows for transactions, accounts, budgets, goals and reports, database integrity and 1,000 to 50,000 row scale tests, backup and restore, export, calculations (budgets, forecast, insights), PIN and credential services, launch redirects, accessibility guidelines and text scaling, and an end-to-end service journey. Widget tests run with leak tracking enabled. At the time of writing `flutter analyze` is clean and 436 tests pass, with about 66% line coverage of hand-written code. The app-flow integration test passes on an Android emulator. It has not been run on a physical device or on Windows. A GitHub Actions workflow (`.github/workflows/ci.yml`) runs format, analysis, tests with coverage, a secret-file guard and a debug APK build; it has not been run on GitHub yet, so its first result is unverified.
 
 ## 📁 Project structure
 
@@ -227,9 +231,9 @@ android/ ios/ macos/ windows/ linux/ web/   platform projects
 
 ## 🗄 Database
 
-Drift on SQLite, schema version **6**, with `PRAGMA foreign_keys = ON` and indexes on the main transaction lookups. Migration steps are in `lib/core/database/app_database.dart` and are tested from every earlier version.
+Drift on SQLite, schema version **9**, with `PRAGMA foreign_keys = ON` and indexes on the main transaction lookups. Migration steps are in `lib/core/database/app_database.dart` and are tested from every earlier version.
 
-Main tables: `profiles`, `accounts`, `categories`, `transactions`, `transaction_splits`, `tags`, `transaction_tags`, `budget_plans`, `savings_goals`, `goal_contributions`, `savings_rules`, `rule_allocations`, `subscriptions`, `bills`, `obligation_payments`, `recurring_rules`, `recurring_occurrences`, `fixed_deposits`, `app_notifications`, `transaction_templates`, `audit_logs`, `app_settings`.
+Main tables: `profiles`, `accounts`, `categories`, `merchants`, `transactions`, `transaction_splits`, `tags`, `transaction_tags`, `budget_plans`, `savings_goals`, `goal_contributions`, `savings_rules`, `rule_allocations`, `subscriptions`, `bills`, `obligation_payments`, `recurring_rules`, `recurring_occurrences`, `fixed_deposits`, `app_notifications`, `transaction_templates`, `audit_logs`, `app_settings`.
 
 ```mermaid
 erDiagram
@@ -256,7 +260,7 @@ Restore runs in a single transaction and verifies foreign keys and row counts be
 
 Summary of what the code does (full review and limits in [docs/SECURITY.md](docs/SECURITY.md)):
 
-- No network calls, analytics, ads or cloud sync. The release Android manifest requests biometric, notification, boot-completed and vibrate permissions only (checked on the release build, with no `INTERNET` permission).
+- No network calls, analytics, ads or cloud sync. The app makes no network calls. Its own Android manifest requests biometric, notification and boot-completed permissions only; the debug build additionally carries the standard `INTERNET` permission, and the merged release manifest has not been inspected because no release build has been made yet.
 - The PIN and the recovery password are never stored; only salted PBKDF2-HMAC-SHA256 hashes in platform secure storage, with an escalating lockout after repeated failures.
 - Backups can be encrypted with AES-256-GCM (PBKDF2 key). The PIN, its hash and the password are never included in a backup.
 - CSV export neutralises spreadsheet formula injection; receipt file names are validated; SQL uses Drift or bound parameters.
@@ -276,13 +280,13 @@ flutter build apk --release           # Android APK
 flutter build appbundle --release     # Android App Bundle (Play Store)
 ```
 
-Release builds are signed with the key described in `android/key.properties` (git-ignored). Without it the build falls back to the **debug key**, which must not be published. Full steps, including iOS and macOS notes, are in [docs/RELEASE.md](docs/RELEASE.md). There is no hosted demo, store listing or release pipeline for this project; CI only runs checks.
+Release builds are signed with the key described in `android/key.properties` (git-ignored). Without it the release build is **refused**; it never falls back to the debug key. Full steps, including iOS and macOS notes, are in [docs/RELEASE.md](docs/RELEASE.md). There is no hosted demo, store listing or release pipeline for this project; CI only runs checks.
 
 ## 🖥 Platform support
 
 | Platform | State |
 |---|---|
-| Android | Debug and release APKs build; the integration test passes on an emulator |
+| Android | Debug APK builds; the integration test passes on an emulator. Release build not yet made (needs your keystore); no physical-device test |
 | iOS, macOS | Project files and icons exist; **not built or run** (needs a Mac) |
 | Windows, Linux | Project files exist; **not built or run** |
 | Web | Not supported (SQLite, secure storage and file plugins) |
@@ -292,12 +296,12 @@ Release builds are signed with the key described in `android/key.properties` (gi
 Full list in [docs/STATUS.md](docs/STATUS.md). The main ones:
 
 - No database-at-rest encryption; the PIN is not an encryption key.
-- No merchant list screen, tag manager or audit-log viewer (audit entries are recorded).
 - Reduce-transparency only swaps glass for solid surfaces.
-- Tapping a notification opens the current weekly review rather than the specific item.
+- Notification delivery, reboot rescheduling and biometrics are not verified on a physical device.
+- Categories have no subcategories.
 - Desktop panels are not resizable and there is no master-detail layout.
 - `flutter_local_notifications` is pinned to 22.x because 23.x needs an Android platform the author's SDK could not resolve.
-- No date-format preference; the device's regional format is used.
+- No release keystore is included; you must create your own before publishing (see docs/RELEASE.md).
 
 ## 🤝 Contributing
 

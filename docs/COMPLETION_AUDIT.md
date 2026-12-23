@@ -264,3 +264,65 @@ Executed: `dart format` clean (189 files), `flutter analyze` no issues, `flutter
 **Limitations:** numbers are from a desktop JIT test run, not a phone, and not release (AOT) mode; the real on-device check is pending. Restore holds the whole backup in memory (18 MB JSON at 50k rows) — acceptable, but very large receipts sets are untested. A 50k-row *file* database (not in-memory) was not benchmarked.
 
 **Tests:** `ledger_equivalence_test.dart` (8), `integrity_test.dart` (7), `data_health_test.dart` (3), `scale_test.dart` (20). Full suite 386 passed, 0 failed; format and analyze clean.
+
+## Phase 11 results — Full testing
+
+**Executed (this machine, 2026-12-23):** `dart format --set-exit-if-changed` clean, `flutter analyze` no issues, `flutter test --coverage` **436 passed, 0 failed**.
+
+**Coverage (hand-written code, generated `*.g.dart` excluded):** 66.0% of lines (8233/12471), up from 50.7% (6307/12444) at the start of the phase. Counting generated files it is 47.9%, which is not comparable to the baseline.
+
+**New real-database widget flows** (`test/helpers/real_db_harness.dart`, in-memory SQLite, real repositories and providers, no mocks): transaction form (12), transactions list/search/delete/undo/duplicate, accounts (9), budgets and goals (8), reports/health/forecast/insights/weekly review (14, light/empty/hidden-balance/320 px).
+
+**Defects found by these tests and fixed:**
+1. Double-tapping Save on the transaction form created two transactions (re-entry guard added).
+2. Empty amount showed "Invalid amount: " (now "Enter an amount."; cross-currency received amount has its own message).
+3. Transaction search treated `%` as match-everything and `_` as a wildcard (literal substring match, also in audit search).
+4. Two accounts could share a name (case-insensitive uniqueness enforced on create and rename).
+5. Adjust-opening-balance dialog leaked its text controller.
+6. Reports "Spending" tab overflowed by 17 px at 320 px wide (amounts and names now shrink/ellipsize).
+7. Remaining ad-hoc error handlers in transaction list and dashboard cards moved to `ErrorState`.
+
+**NOT executed:**
+- Windows integration test (`integration_test/app_flow_test.dart -d windows`): blocked, plugin symlinks need Windows Developer Mode (an OS setting I did not change).
+- Any Android emulator or physical-device test, and `flutter build apk` (the debug build crashed the Gradle daemon in Phase 7). FLAG_SECURE and notification delivery therefore remain unverified on a device.
+
+**Still thin:** lock screen PIN flows, bills/subscriptions/recurring forms, categories, export, fixed deposits, onboarding (covered by unit tests of their logic, not by full UI flows).
+
+## Phase 12 results — Android release preparation and platform evaluation
+
+**Executed:**
+- `flutter build apk --debug`: **succeeded** (first cold build 570 s, incremental 65 s). This also confirms the Phase 7 Kotlin (`FLAG_SECURE` channel) compiles; the Phase 7 daemon crash did not recur.
+- `flutter build apk --release`: **refused by design** (see below), in 14 s.
+- Android **emulator** (Pixel 8 Pro AVD, API 37 google_apis_playstore x86_64 image, not a physical device): `integration_test/app_flow_test.dart` **passed** (onboarding, profile, account, expense, reports, backup screen).
+- On the same emulator, with the app running: the window carries `FLAG_SECURE` and `adb screencap` returned an all-black image. (One earlier install of an APK built before that check showed no flag; I could not explain that, and after rebuilding from the final source it was present again on two launches.)
+- Final `dart format` and `flutter analyze`: clean.
+
+**Changed:**
+- `android/app/build.gradle.kts`: release builds no longer fall back to the debug key. A Gradle guard fails any assemble/bundle/package *Release* task with a clear message when `android/key.properties` is missing. Verified.
+- `integration_test/app_flow_test.dart`: fixed a test timing bug (it did not wait for the background password-hash isolate after Finish). Not an app defect.
+- `docs/RELEASE.md`: corrected the signing statement and added a release checklist.
+
+**Blockers (owner action required):**
+1. No release keystore / `key.properties`. A release APK/AAB cannot be produced or signed until you create one (instructions in `docs/RELEASE.md`). I did not create or invent a key.
+2. Android SDK licences: `flutter doctor` reports status unknown (builds still work here).
+3. Application ID `com.novacoretechs.expenso_v2` needs your confirmation; it is permanent once published.
+
+**Not done / not verified:** any release (AOT/R8) build or run, merged release manifest inspection (the debug manifest adds INTERNET), physical-device testing, notification delivery on a device, biometric on a device, Play Store listing assets/privacy policy. R8 shrinking stays off.
+
+**Platform evaluation:** Android is the only platform built *and* run (debug, emulator). Windows: project exists, Developer Mode blocks plugin symlinks so it was neither built nor tested. iOS/macOS need a Mac; Linux not tried; web is out of scope. No support is claimed beyond Android.
+
+## Phase 13 results — CI/CD and code quality
+
+**Lints:** `analysis_options.yaml` now enables `unawaited_futures`, `cancel_subscriptions`, `close_sinks`, `avoid_print`, `always_declare_return_types`, `prefer_final_locals`, `prefer_single_quotes`, `unnecessary_lambdas`, `use_super_parameters` on top of `flutter_lints`. First run: 15 findings (200 more from `avoid_redundant_argument_values`, which I judged pure noise and left out). Fixed, none suppressed: 8 deliberate fire-and-forget navigation/haptic calls now say so with `unawaited(...)`, 5 auto-fixes, and two test leaks (an unclosed `StreamController`, an unawaited future in the DB harness). `flutter analyze`: no issues.
+
+**CI (`.github/workflows/ci.yml`):** format, analyze, tests now run with coverage and print a hand-written-code coverage figure; a guard fails the build if a keystore, `key.properties` or `.env` file is tracked; `flutter pub outdated` is reported (informational); a new `android-debug-build` job builds a debug APK on JDK 17. Release builds are intentionally not in CI (they need the owner's keystore). The workflow file is valid YAML but has **not run on GitHub** (nothing pushed).
+
+**Dependencies:** `flutter pub outdated` shows only minor/patch updates for direct dependencies (drift 2.36, file_picker 13.6, go_router 18.2, local_auth 3.0.4, pdf 3.14, ...) plus `flutter_local_notifications` 23 (blocked by the SDK `android-37` resolution issue noted in RELEASE.md). I did **not** upgrade: drift would need generated code regenerated and an on-device re-check, and none is a known security fix. Recommend a dedicated, tested upgrade pass before release.
+
+**Left as is:** `lintVital` stays disabled in `android/build.gradle.kts`: AGP's vital-lint crashes inside third-party plugin modules (documented in the file). `flutter analyze` plus the debug build cover our own code.
+
+**Verified:** `dart format` clean, `flutter analyze` clean, `flutter test` 436 passed, 0 failed.
+
+## Phase 14 results — Documentation and release candidate
+
+README, STATUS and ARCHITECTURE brought in line with the code (schema v9, merchants/tags/audit/date format/notification routing, signing behaviour, test and platform claims; several stale statements such as "no INTERNET on release build" and "debug and release APKs build" were corrected because they had not been verified). Added `CHANGELOG.md` and `docs/RELEASE_CANDIDATE.md` with the final acceptance table. Final run: format clean, analyze clean, tests below.
