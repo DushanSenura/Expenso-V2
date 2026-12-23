@@ -124,7 +124,7 @@ class DatabaseIntegrity {
       IssueSeverity.info,
       'Merchant names missing from the merchant list',
       await _count(
-        "SELECT COUNT(DISTINCT LOWER(TRIM(merchant))) AS n FROM transactions "
+        'SELECT COUNT(DISTINCT LOWER(TRIM(merchant))) AS n FROM transactions '
         "WHERE merchant IS NOT NULL AND TRIM(merchant) <> '' "
         'AND LOWER(TRIM(merchant)) NOT IN (SELECT LOWER(name) FROM merchants)',
       ),
@@ -136,7 +136,7 @@ class DatabaseIntegrity {
       IssueSeverity.critical,
       'Transfers with no destination account',
       await _count(
-        "SELECT COUNT(*) AS n FROM transactions "
+        'SELECT COUNT(*) AS n FROM transactions '
         "WHERE type = 'transfer' AND to_account_id IS NULL",
       ),
       advice: 'Edit or delete these transfers.',
@@ -156,7 +156,7 @@ class DatabaseIntegrity {
     add(
       'currency_mismatch',
       IssueSeverity.warning,
-      "Transactions in a different currency from their account",
+      'Transactions in a different currency from their account',
       await _count(
         'SELECT COUNT(*) AS n FROM transactions t JOIN accounts a '
         'ON a.id = t.account_id WHERE a.currency_code <> t.currency_code',

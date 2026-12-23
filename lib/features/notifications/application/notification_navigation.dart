@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -55,7 +57,7 @@ Future<void> openNotificationPayload({
   Future<void> Function()? sync,
 }) async {
   final r = await service.resolve(payload.route);
-  router.push(r.missing ? '/notifications?missing=1' : r.route);
+  unawaited(router.push(r.missing ? '/notifications?missing=1' : r.route));
   final key = payload.key;
   if (key == null) return;
   try {

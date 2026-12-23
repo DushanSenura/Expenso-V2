@@ -124,7 +124,7 @@ class AppDatabase extends _$AppDatabase {
   /// restore from an older backup.
   Future<void> backfillMerchants() async {
     final rows = await customSelect(
-      "SELECT TRIM(merchant) AS name, COUNT(*) AS n FROM transactions "
+      'SELECT TRIM(merchant) AS name, COUNT(*) AS n FROM transactions '
       "WHERE merchant IS NOT NULL AND TRIM(merchant) <> '' "
       'AND LOWER(TRIM(merchant)) NOT IN (SELECT LOWER(name) FROM merchants) '
       'GROUP BY TRIM(merchant)',

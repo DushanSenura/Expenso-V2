@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -175,7 +177,7 @@ class _CenterState extends ConsumerState<NotificationCenterScreen> {
                       ),
                     );
                   } else {
-                    context.push(r.route);
+                    unawaited(context.push(r.route));
                   }
                 },
               );

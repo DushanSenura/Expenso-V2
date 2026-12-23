@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -25,7 +27,7 @@ class _PinEntryState extends State<PinEntry> {
     if (_busy || !widget.enabled || _digits.length >= PinService.pinLength) {
       return;
     }
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     setState(() => _digits += d);
     if (_digits.length == PinService.pinLength) {
       _busy = true;

@@ -105,7 +105,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
       // new one straight away.
       await ref.read(sessionProvider.notifier).disableLock(viaRecovery: true);
       router.go(RouteNames.home);
-      router.push(RouteNames.pinSetup);
+      unawaited(router.push(RouteNames.pinSetup));
     } else {
       await _erase();
     }

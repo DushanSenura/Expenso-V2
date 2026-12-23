@@ -17,6 +17,7 @@ import '../helpers/app_harness.dart';
 /// A gateway whose taps the test controls, like the OS would.
 class _TapGateway extends NoopNotificationGateway {
   final controller = StreamController<String>.broadcast();
+  Future<void> dispose() => controller.close();
   @override
   Stream<String> get taps => controller.stream;
 }
@@ -53,7 +54,8 @@ void main() {
     db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     gateway = _TapGateway();
-    addTearDown(gateway.controller.close);
+    addTearDown(gateway.dispose);
+    addTearDown(gateway.dispose);
     service = _FakeService(db, gateway);
     syncs = 0;
     await pumpExpenso(

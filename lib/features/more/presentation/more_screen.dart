@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -71,7 +73,7 @@ Future<void> _logOut(BuildContext context, WidgetRef ref) async {
   if (locked) {
     ref.read(sessionProvider.notifier).lock();
   } else {
-    context.push(RouteNames.pinSetup);
+    unawaited(context.push(RouteNames.pinSetup));
   }
 }
 

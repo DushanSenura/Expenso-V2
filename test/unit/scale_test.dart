@@ -195,11 +195,7 @@ void main() {
           await SharedPreferences.getInstance(),
           kdfIterations: 1000,
         );
-        final bytes = await timed(
-          'backup create',
-          () => svc.createBackup(),
-          6000,
-        );
+        final bytes = await timed('backup create', svc.createBackup, 6000);
         final preview = await timed(
           'backup inspect',
           () => svc.inspect(bytes),
