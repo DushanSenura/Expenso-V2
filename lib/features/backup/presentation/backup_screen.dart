@@ -107,6 +107,30 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       ),
     );
     if (encrypt == null) return;
+    if (!encrypt) {
+      if (!mounted) return;
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (c) => GlassAlertDialog(
+          title: const Text('Create an unencrypted backup?'),
+          content: const Text(
+            'Anyone who gets this file can read all your accounts, transactions '
+            'and receipts. Only continue if you will keep it somewhere private.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Go back'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Create unencrypted'),
+            ),
+          ],
+        ),
+      );
+      if (sure != true) return;
+    }
     String? password;
     if (encrypt) {
       password = await _ask(

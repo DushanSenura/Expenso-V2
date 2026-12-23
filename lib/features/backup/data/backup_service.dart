@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,6 +11,15 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/audit.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/services/receipt_store.dart';
+
+Future<SecretKey> _derive((String, List<int>, int) a) => Pbkdf2(
+  macAlgorithm: Hmac.sha256(),
+  iterations: a.$3,
+  bits: 256,
+).deriveKeyFromPassword(password: a.$1, nonce: a.$2);
+
+Future<List<int>> _deriveBytes((String, List<int>, int) a) async =>
+    (await (await _derive(a)).extractBytes());
 
 class BackupException implements Exception {
   const BackupException(this.message);
@@ -61,12 +71,17 @@ class BackupService {
     this._db,
     this._receipts,
     this._prefs, {
-    this.kdfIterations = 120000,
+    this.kdfIterations = defaultKdfIterations,
   });
   final AppDatabase _db;
   final ReceiptStore _receipts;
   final SharedPreferences _prefs;
   final int kdfIterations;
+
+  /// PBKDF2 cost for new encrypted backups (stored in each backup, so older
+  /// files made with 120,000 still open). About 1.3 s on a desktop CPU.
+  static const defaultKdfIterations = 310000;
+  static const _isolateThreshold = 50000;
 
   static const formatVersion = 1;
   static const _magic = 'backup';
@@ -162,12 +177,18 @@ class BackupService {
     };
   }
 
-  Future<SecretKey> _kdf(String password, List<int> salt, int iterations) =>
-      Pbkdf2(
-        macAlgorithm: Hmac.sha256(),
-        iterations: iterations,
-        bits: 256,
-      ).deriveKeyFromPassword(password: password, nonce: salt);
+  /// Key stretching is CPU heavy, so it runs off the UI isolate at real costs.
+  Future<SecretKey> _kdf(
+    String password,
+    List<int> salt,
+    int iterations,
+  ) async {
+    if (iterations < _isolateThreshold) {
+      return _derive((password, salt, iterations));
+    }
+    final bytes = await compute(_deriveBytes, (password, salt, iterations));
+    return SecretKey(bytes);
+  }
 
   // ---------------------------------------------------------------- inspect
 

@@ -369,6 +369,34 @@ void main() {
     expect(t.isArchived, isTrue);
   });
 
+  test(
+    'encrypted backups use the stronger default cost, and older costs still open',
+    () async {
+      await seed();
+      final modern = BackupService(db, receipts, prefs);
+      expect(BackupService.defaultKdfIterations, greaterThanOrEqualTo(300000));
+      final fresh = await modern.createBackup(password: 'correct horse');
+      final env = jsonDecode(utf8.decode(fresh)) as Map;
+      expect(env['iterations'], BackupService.defaultKdfIterations);
+      expect(
+        (await modern.inspect(fresh, password: 'correct horse')).totalRows,
+        greaterThan(0),
+      );
+      await expectLater(
+        modern.inspect(fresh, password: 'wrong'),
+        throwsA(isA<BackupException>()),
+      );
+
+      // A file written by the previous version (120,000 iterations).
+      final legacy = BackupService(db, receipts, prefs, kdfIterations: 120000);
+      final old = await legacy.createBackup(password: 'correct horse');
+      expect(
+        (await modern.inspect(old, password: 'correct horse')).totalRows,
+        greaterThan(0),
+      );
+    },
+  );
+
   test('receipt store refuses path tricks', () async {
     expect(() => receipts.read('../secret'), throwsArgumentError);
     expect(() => receipts.delete('a/b.jpg'), throwsArgumentError);

@@ -12,6 +12,8 @@ import '../../../core/services/file_io.dart';
 import '../../accounts/data/account_repository.dart';
 import '../../analytics/application/analytics_providers.dart';
 import '../../categories/data/category_repository.dart';
+import '../../categories/domain/category_tree.dart';
+import '../../../design_system/glass/glass_dialog.dart';
 import '../../transactions/data/transaction_repository.dart';
 import '../../transactions/domain/transaction_input.dart';
 import '../domain/csv_export.dart';
@@ -79,7 +81,38 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     if (r != null) ref.read(reportSelectionProvider.notifier).custom(r);
   }
 
+  bool _plainAcknowledged = false;
+
+  /// CSV and PDF files are never encrypted; say so once before creating one.
+  Future<bool> _confirmPlainFile() async {
+    if (_plainAcknowledged) return true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => GlassAlertDialog(
+        title: const Text('This file will not be encrypted'),
+        content: const Text(
+          'CSV and PDF exports contain your financial details in readable form. '
+          'Store or share them only with people and places you trust. '
+          'For a private copy of everything, use an encrypted backup instead.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    _plainAcknowledged = ok == true;
+    return _plainAcknowledged;
+  }
+
   Future<void> _csv() async {
+    if (!await _confirmPlainFile()) return;
     setState(() => _busy = true);
     try {
       final w = ref.read(reportWindowsProvider).window;
@@ -96,13 +129,14 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
             ),
           );
       if (rows.isEmpty) return _snack('No transactions match these choices.');
+      final tree = CategoryTree(cats);
       final bytes = buildTransactionsCsv(
         rows: rows,
         accountNames: {for (final a in accounts) a.account.id: a.account.name},
         accountCurrencies: {
           for (final a in accounts) a.account.id: a.account.currencyCode,
         },
-        categoryNames: {for (final c in cats) c.id: c.name},
+        categoryNames: {for (final c in cats) c.id: tree.label(c.id)},
       );
       final stamp = DateFormat('yyyyMMdd').format(DateTime.now());
       final saved = await saveBytesAs(
@@ -127,12 +161,13 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     }
     final cats = <String, String>{
       for (final c in ref.read(allCategoriesProvider).value ?? <Category>[])
-        c.id: c.name,
+        c.id: ref.read(categoryTreeProvider).label(c.id),
     };
     return buildReportPdf(pdfDataFrom(data, cats));
   }
 
   Future<void> _savePdf() async {
+    if (!await _confirmPlainFile()) return;
     setState(() => _busy = true);
     try {
       final bytes = await _pdf();
